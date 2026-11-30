@@ -99,17 +99,6 @@ export default function CompanyPage() {
         </div>
       </Card>
 
-      <Card title="公司发布" extra={`共 ${data.totals.n} 条 · 累计 ${data.totals.views} 播放`}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-          <Stat label="当日条数" value={items.length} />
-          <Stat label="已发布" value={published} />
-          <Stat label="播放" value={sum.views} />
-          <Stat label="点赞 / 转发" value={`${sum.likes} / ${sum.shares}`} />
-          <Stat label="成本" value={`${(costData?.items?.length ? costData.items.reduce((a: number, b: any) => a + (Number(b.amount_cny) || 0), 0) : sum.cost).toFixed(2)} 元`} />
-          <Stat label="粉丝（目标1000）" value={fansData?.latest?.followers ?? "—"} />
-        </div>
-      </Card>
-
       {fansData?.latest && (
         <Card title="粉丝进度（目标 1000）">
           <div className="flex items-end gap-4">
@@ -133,6 +122,17 @@ export default function CompanyPage() {
           )}
         </Card>
       )}
+
+      <Card title="公司发布" extra={`共 ${data.totals.n} 条 · 累计 ${data.totals.views} 播放`}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+          <Stat label="当日条数" value={items.length} />
+          <Stat label="已发布" value={published} />
+          <Stat label="播放" value={sum.views} />
+          <Stat label="点赞 / 转发" value={`${sum.likes} / ${sum.shares}`} />
+          <Stat label="成本" value={`${(costData?.items?.length ? costData.items.reduce((a: number, b: any) => a + (Number(b.amount_cny) || 0), 0) : sum.cost).toFixed(2)} 元`} />
+          <Stat label="粉丝（目标1000）" value={fansData?.latest?.followers ?? "—"} />
+        </div>
+      </Card>
 
       <Card title="成本明细">
         {(() => {
