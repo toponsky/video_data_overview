@@ -1,0 +1,24 @@
+{
+  "id": "channels",
+  "label": "视频号",
+  "label_en": "WeChat Channels",
+  "order": 20,
+  "color": "#07c160",
+  "home": "https://channels.weixin.qq.com/platform",
+  "status": "active",
+  "login": "视频号助手需微信扫码登录（当前会话已登录）",
+  "source": "视频号助手 → 内容管理 → 视频列表（播放/赞/评论/转发）",
+  "period": "lifetime",
+  "capabilities": {
+    "impressions": false,
+    "ctr": false,
+    "avg_view_duration": false,
+    "likes": true,
+    "comments": true,
+    "shares": true,
+    "favorites": false,
+    "followers": false,
+    "daily": false
+  },
+  "notes": "微前端（wujie）结构，列表在 <wujie-app> 的 shadowRoot 里；每页 20 条，需翻页。"
+}

@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #070a10;
+  --color-panel: #0f1722;
+  --color-panel-2: #0b1219;
+  --color-line: #1c2836;
+  --color-ink: #e8eff8;
+  --color-dim: #8ea0b5;
+  --color-dim-2: #61748a;
+  --color-accent: #38bdf8;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(1100px 520px at 4% -12%, rgba(23,58,92,.5), transparent 60%),
+    radial-gradient(900px 460px at 98% -8%, rgba(60,26,84,.45), transparent 56%),
+    #070a10;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line/90 bg-gradient-to-b from-panel to-panel-2 p-4 sm:p-5;
+    box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 14px 34px -22px #000;
+  }
+  .kpi-value { @apply text-[26px] font-semibold tracking-tight tabular-nums; }
+  .stat-label { @apply text-[11px] text-dim; }
+  .th { @apply text-right text-[11px] font-normal text-dim-2 px-3 py-2 border-b border-line whitespace-nowrap cursor-pointer select-none hover:text-ink; }
+  .td { @apply text-right text-[12.5px] tabular-nums px-3 py-2 border-b border-line/60 text-[#c9d8e7]; }
+  .badge { @apply inline-flex items-center rounded-full border px-2 py-[1px] text-[10px]; }
+  .chip { @apply inline-flex items-center rounded-md border border-[#1e2c3c] bg-[#16212e] px-2 py-[2px] text-[10px] text-[#9fb6cc]; }
+}
+
+  /* ---------- 日报正文（markdown） ---------- */
+  .md { @apply text-[13px] leading-[1.75] text-[#c9d8e7]; }
+  .md > *:first-child { margin-top: 0; }
+  .md h1 { @apply mt-6 mb-2 text-[18px] font-semibold text-ink; }
+  .md h2 { @apply mt-7 mb-2 border-t border-line/70 pt-5 text-[15.5px] font-semibold text-ink; }
+  .md h3 { @apply mt-5 mb-1.5 text-[14px] font-semibold text-ink; }
+  .md h4 { @apply mt-4 mb-1 text-[13px] font-semibold text-[#dbe7f4]; }
+  .md p { @apply my-2.5; }
+  .md strong { @apply font-semibold text-ink; }
+  .md em { @apply text-[#dbe7f4]; }
+  .md a { @apply text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200; }
+  .md ul { @apply my-2.5 list-disc space-y-1 pl-5; }
+  .md ol { @apply my-2.5 list-decimal space-y-1 pl-5; }
+  .md li > ul, .md li > ol { @apply my-1; }
+  .md hr { @apply my-6 border-line/70; }
+  .md blockquote { @apply my-3 border-l-2 border-sky-500/40 bg-white/[.02] py-1.5 pl-3 text-dim; }
+  .md code { @apply rounded bg-[#16212e] px-1.5 py-[1px] text-[11.5px] text-[#9fe6c4]; }
+  .md pre { @apply my-3 overflow-x-auto rounded-xl border border-line/80 bg-[#0a1119] p-3 text-[11.5px] leading-relaxed; }
+  .md pre code { @apply bg-transparent p-0 text-[#c9d8e7]; }
+  .md table { @apply my-3 w-full min-w-0 border-collapse text-[12px]; }
+  .md thead th { @apply border-b border-line bg-white/[.03] px-2.5 py-1.5 text-left font-medium text-dim; }
+  .md tbody td { @apply border-b border-line/50 px-2.5 py-1.5 align-top; }
+  .md tbody tr:hover { @apply bg-white/[.02]; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #1b2735; border-radius: 99px; border: 2px solid #070a10; }
+::-webkit-scrollbar-track { background: transparent; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .3s ease both; }
+
+
+/* 移动端：表格更紧凑、可横向滚动 */
+@media (max-width: 640px) {
+  .th { padding: 6px 8px; font-size: 10.5px; }
+  .td { padding: 6px 8px; font-size: 12px; }
+  .kpi-value { font-size: 22px; }
+  table { min-width: 560px; }
+  .no-scroll-x table { min-width: 0; }
+}

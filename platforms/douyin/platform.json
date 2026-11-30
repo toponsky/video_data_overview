@@ -1,0 +1,24 @@
+{
+  "id": "douyin",
+  "label": "抖音",
+  "label_en": "Douyin",
+  "order": 30,
+  "color": "#00f2ea",
+  "home": "https://creator.douyin.com",
+  "status": "active",
+  "login": "抖音创作者中心需登录（当前会话已登录）",
+  "source": "创作者中心 → 内容管理 → 作品卡片（含播放/点赞/评论/分享/收藏）",
+  "period": "lifetime",
+  "capabilities": {
+    "impressions": false,
+    "ctr": false,
+    "avg_view_duration": false,
+    "likes": true,
+    "comments": true,
+    "shares": true,
+    "favorites": true,
+    "followers": false,
+    "daily": false
+  },
+  "notes": "卡片上另有封面点击率、平均播放占比、吸粉量，口径与 YouTube 不同，暂不入库。"
+}

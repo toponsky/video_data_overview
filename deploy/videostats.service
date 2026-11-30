@@ -1,0 +1,16 @@
+[Unit]
+Description=videostats dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/opt/videostats
+Environment=NODE_ENV=production
+Environment=PORT=8787
+ExecStart=/usr/bin/npm start
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,24 @@
+{
+  "id": "youtube",
+  "label": "YouTube",
+  "label_en": "YouTube",
+  "order": 10,
+  "color": "#ff4444",
+  "home": "https://studio.youtube.com",
+  "status": "active",
+  "login": "浏览器已登录 Google 账号即可（Studio 有权限）",
+  "source": "YouTube Studio → 内容分析 → 高级模式 → 视频维度 → 全时段",
+  "period": "lifetime",
+  "capabilities": {
+    "impressions": true,
+    "ctr": true,
+    "avg_view_duration": true,
+    "likes": true,
+    "comments": true,
+    "shares": false,
+    "favorites": false,
+    "followers": true,
+    "daily": false
+  },
+  "notes": "播放/曝光/点击率来自 Studio；点赞/评论通过 YouTube Data API 补充。"
+}

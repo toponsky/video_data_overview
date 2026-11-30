@@ -1,0 +1,249 @@
+import { useMemo, useState } from "react";
+import { useApi } from "../lib/api";
+import { Card, Stat, Loading } from "../components/ui";
+import { Curve } from "../components/ChannelStats";
+
+
+function phThumb(id: string, ch: string) {
+  let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="108" height="192"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="hsl(${h},38%,24%)"/><stop offset="100%" stop-color="hsl(${(h+40)%360},45%,16%)"/></linearGradient></defs><rect width="108" height="192" rx="8" fill="url(#g)"/><text x="54" y="115" font-size="44" font-family="PingFang SC,sans-serif" fill="rgba(255,255,255,.65)" text-anchor="middle">${ch}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+interface CompanyItem {
+  id: number; day: string; slug: string; type: string; title: string;
+  platforms: string | null; status: string; published_at: string | null;
+  views: number; likes: number; shares: number; comments: number;
+  video_path: string | null; note: string | null; cost: number;
+  video_id: string | null; completion_rate: number | null; avg_view_s: number | null;
+  recommends: number | null; follows: number | null;
+  publish_method: string | null; variant: string | null; versions_json: string | null;
+  cover: string | null; url: string | null;
+  created_at: string; updated_at: string;
+}
+interface CompanyData {
+  days: { day: string; n: number; views: number; likes: number; shares: number; cost: number }[];
+  items: CompanyItem[];
+  totals: { n: number; views: number; likes: number; shares: number; cost: number };
+}
+
+const TYPE_LABEL: Record<string, { t: string; c: string }> = {
+  comedy: { t: "搞笑", c: "#f59e0b" },
+  news: { t: "热点解读", c: "#ef4444" },
+  music: { t: "流行歌曲", c: "#a855f7" },
+  drama: { t: "剧情", c: "#f97316" },
+};
+const PLATFORM_LABEL: Record<string, string> = {
+  douyin: "抖音", xhs: "小红书", channels: "视频号", sph: "视频号", youtube: "YouTube",
+};
+const STATUS: Record<string, { t: string; cls: string }> = {
+  draft: { t: "草稿", cls: "border-line text-dim-2" },
+  ready: { t: "待发布", cls: "border-amber-500/40 bg-amber-500/10 text-amber-300" },
+  published: { t: "已发布", cls: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" },
+  failed: { t: "失败", cls: "border-rose-500/40 bg-rose-500/10 text-rose-300" },
+};
+
+const hhmm = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) : "—";
+
+export default function CompanyPage() {
+  const { data, error, loading } = useApi<CompanyData>("/api/company");
+  const { data: rev } = useApi<{ items: any[] }>("/api/daily-reviews?days=60");
+  const { data: fansData } = useApi<{ latest: any; history: any[]; sources: any[] }>("/api/fans");
+  const [day, setDay] = useState<string | null>(null);
+  const [curve, setCurve] = useState<string | null>(null);
+
+  const days = data?.days ?? [];
+  const activeDay = day ?? days[0]?.day ?? null;
+  const items = useMemo(
+    () => (data?.items ?? [])
+      .filter((i) => (activeDay ? i.day === activeDay : true))
+      .slice()
+      .sort((a, b) => {
+        const pa = a.status === "published" ? 0 : 1;
+        const pb = b.status === "published" ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+        return String(b.published_at || "").localeCompare(String(a.published_at || ""));
+      }),
+    [data, activeDay],
+  );
+  const reviews = rev?.items ?? [];
+  if (loading) return <Loading rows={3} />;
+  if (error || !data) return <Card title="加载失败">{error}</Card>;
+
+  const sum = items.reduce((a, i) => ({
+    views: a.views + (i.views || 0), likes: a.likes + (i.likes || 0),
+    shares: a.shares + (i.shares || 0), cost: a.cost + (i.cost || 0),
+  }), { views: 0, likes: 0, shares: 0, cost: 0 });
+  const published = items.filter((i) => i.status === "published").length;
+
+  return (
+    <div className="space-y-4">
+      <Card title="公司发布" extra={`共 ${data.totals.n} 条 · 累计 ${data.totals.views} 播放`}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+          <Stat label="当日条数" value={items.length} />
+          <Stat label="已发布" value={published} />
+          <Stat label="播放" value={sum.views} />
+          <Stat label="点赞 / 转发" value={`${sum.likes} / ${sum.shares}`} />
+          <Stat label="成本" value={`${sum.cost.toFixed(2)} 元`} />
+          <Stat label="粉丝（目标1000）" value={fansData?.latest?.followers ?? "—"} />
+        </div>
+      </Card>
+
+      {fansData?.latest && (
+        <Card title="粉丝进度（目标 1000）">
+          <div className="flex items-end gap-4">
+            <div>
+              <div className="text-3xl font-semibold">{fansData.latest.followers}</div>
+              <div className="text-[11px] text-dim-2">当前粉丝（{String(fansData.latest.captured_at).slice(0, 10)}）</div>
+            </div>
+            <div className="flex-1">
+              <div className="mb-1 h-2 w-full overflow-hidden rounded bg-white/10">
+                <div className="h-full rounded bg-emerald-400" style={{ width: `${Math.min(100, (fansData.latest.followers / 1000) * 100)}%` }} />
+              </div>
+              <div className="text-[11px] text-dim-2">还差 {Math.max(0, 1000 - fansData.latest.followers)} 个</div>
+            </div>
+          </div>
+          {fansData.sources?.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-dim">
+              {fansData.sources.map((s: any) => (
+                <span key={s.source} className="rounded bg-white/5 px-2 py-1">{s.source} {s.total}</span>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      <Card title="按天查看">
+        <div className="flex flex-wrap gap-2">
+          {days.map((d) => (
+            <button
+              key={d.day}
+              onClick={() => setDay(d.day)}
+              className={`rounded-lg border px-3 py-1.5 text-[12px] transition ${
+                d.day === activeDay ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
+              }`}
+            >
+              {d.day.slice(5)} <span className="text-dim-2">· {d.n} 条</span>
+            </button>
+          ))}
+          {!days.length && <span className="text-[12px] text-dim-2">还没有发布记录</span>}
+        </div>
+      </Card>
+
+      <Card title={`${activeDay ?? "全部"} 明细`}>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[860px] text-left text-[12px]">
+            <thead className="text-[11px] text-dim-2">
+              <tr className="border-b border-line/60">
+                <th className="py-2 pr-3">题目</th>
+                <th className="py-2 pr-3">时间</th>
+                <th className="py-2 pr-3">类型</th>
+                <th className="py-2 pr-3">平台</th>
+                <th className="py-2 pr-3">状态</th>
+                <th className="py-2 pr-3">渠道</th>
+                <th className="py-2 pr-3">版本</th>
+                <th className="py-2 pr-3 text-right">播放</th>
+                <th className="py-2 pr-3 text-right">点赞</th>
+                <th className="py-2 pr-3 text-right">转发</th>
+                <th className="py-2 pr-3 text-right">完播率</th>
+                <th className="py-2 pr-3 text-right">平均</th>
+                <th className="py-2 pr-3 text-right">推荐</th>
+                <th className="py-2 pr-3 text-right">关注</th>
+                <th className="py-2 text-right">观看 / 曲线</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((i) => {
+                const ty = TYPE_LABEL[i.type] ?? { t: i.type, c: "#64748b" };
+                const st = STATUS[i.status] ?? STATUS.draft;
+                const plats = (() => { try { return JSON.parse(i.platforms || "[]"); } catch { return []; } })();
+                return (
+                  <tr key={i.slug} className="border-b border-line/40">
+                    <td className="py-2 pr-3 font-medium">
+                      <span className="flex items-center gap-2">
+                        {(() => {
+                          const src = i.cover || phThumb(String(i.id), (i.title || "视").slice(0, 1));
+                          return i.url
+                            ? <a href={i.url} target="_blank" rel="noreferrer" className="shrink-0"><img src={src} alt="" className="h-[48px] w-[27px] rounded object-cover" /></a>
+                            : <img src={src} alt="" className="h-[48px] w-[27px] shrink-0 rounded object-cover" />;
+                        })()}
+                        <span className="min-w-0">
+                          {i.url ? <a className="hover:text-sky-300" href={i.url} target="_blank" rel="noreferrer">{i.title}</a> : i.title}
+                          {(() => {
+                            let vs: any[] = [];
+                            try { vs = JSON.parse(i.versions_json || "[]"); } catch { vs = []; }
+                            if (!vs.length) return null;
+                            return (
+                              <span className="ml-2 inline-flex gap-1 align-middle">
+                                {vs.map((v) => v.url ? (
+                                  <a key={v.label} href={v.url} target="_blank" rel="noreferrer"
+                                     className={`rounded px-1 py-0.5 text-[10px] ${v.label === i.variant ? "bg-sky-500/25 text-sky-200" : "bg-white/5 text-dim"}`}>{v.label}</a>
+                                ) : null)}
+                              </span>
+                            );
+                          })()}
+                        </span>
+                      </span>
+                    </td>
+                    <td className="py-2 pr-3 text-dim">{hhmm(i.published_at || i.created_at)}</td>
+                    <td className="py-2 pr-3"><span className="rounded-md px-1.5 py-0.5 text-[11px]" style={{ background: ty.c + "22", color: ty.c }}>{ty.t}</span></td>
+                    <td className="py-2 pr-3 text-dim">{plats.map((p: string) => PLATFORM_LABEL[p] ?? p).join(" / ") || "—"}</td>
+                    <td className="py-2 pr-3"><span className={`badge ${st.cls}`}>{st.t}</span></td>
+                    <td className="py-2 pr-3 text-[11px]">
+                      {i.publish_method === "api" ? <span className="text-emerald-300">API</span>
+                        : i.publish_method === "ui" ? <span className="text-amber-300">网页</span>
+                        : <span className="text-dim-2">—</span>}
+                    </td>
+                    <td className="py-2 pr-3 text-[11px]">
+                      {i.variant ? <span className="rounded bg-white/10 px-1.5 py-0.5">{i.variant}</span> : <span className="text-dim-2">—</span>}
+                    </td>
+                    <td className="py-2 pr-3 text-right">{i.views || 0}</td>
+                    <td className="py-2 pr-3 text-right">{i.likes || 0}</td>
+                    <td className="py-2 pr-3 text-right">{i.shares || 0}</td>
+                    <td className="py-2 pr-3 text-right">{i.completion_rate != null ? (i.completion_rate * 100).toFixed(1) + "%" : "—"}</td>
+                    <td className="py-2 pr-3 text-right">{i.avg_view_s != null ? i.avg_view_s.toFixed(1) + "s" : "—"}</td>
+                    <td className="py-2 pr-3 text-right">{i.recommends ?? "—"}</td>
+                    <td className="py-2 pr-3 text-right">{i.follows ?? "—"}</td>
+                    <td className="py-2 text-right">
+                      <span className="flex items-center justify-end gap-2">
+                        {i.url ? <a className="text-sky-300" href={i.url} target="_blank" rel="noreferrer">▶</a> : null}
+                        {i.video_id ? <button className="text-sky-300" onClick={() => setCurve(curve === i.video_id ? null : i.video_id)}>{curve === i.video_id ? "收起" : "曲线"}</button> : <span className="text-dim-2">—</span>}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+              {!items.length && (
+                <tr><td colSpan={16} className="py-6 text-center text-dim-2">这一天还没有视频</td></tr>
+              )}
+              {curve && (
+                <tr><td colSpan={16}><Curve id={curve} /></td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {(() => {
+        const r = reviews.find((x) => x.day === activeDay);
+        if (!r) return null;
+        const block = (title: string, text: string | null) =>
+          text ? (
+            <div className="mt-3">
+              <div className="mb-1 text-[12px] font-medium text-dim">{title}</div>
+              <pre className="whitespace-pre-wrap text-[12px] leading-5 text-ink/90">{text}</pre>
+            </div>
+          ) : null;
+        return (
+          <Card title={`${activeDay} 复盘与次日计划`}>
+            {block("一句话总结", r.summary)}
+            {block("原因分析", r.analysis)}
+            {block("次日改进计划", r.plan_md)}
+            {block("完整复盘", r.review_md)}
+          </Card>
+        );
+      })()}
+    </div>
+  );
+}

@@ -1,0 +1,37 @@
+{
+  "name": "videostats",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch server/index.ts",
+    "dev:web": "vite --config app/vite.config.ts",
+    "build": "vite build --config app/vite.config.ts",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "import": "tsx server/import.ts",
+    "collect": "bash scripts/run-daily.sh",
+    "import:publish": "tsx server/import-publish.ts",
+    "restore": "npm run import && npm run import:publish",
+    "import:history": "tsx server/import-history.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.7",
+    "echarts": "^5.5.1",
+    "hono": "^4.6.14",
+    "marked": "^18.2.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "tsx": "^4.19.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

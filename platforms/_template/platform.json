@@ -1,0 +1,24 @@
+{
+  "id": "example",
+  "label": "示例平台",
+  "label_en": "Example",
+  "order": 90,
+  "color": "#a78bfa",
+  "home": "https://example.com",
+  "status": "pending",
+  "login": "说明该平台需要什么登录态",
+  "source": "说明数据从哪个后台页面来",
+  "period": "lifetime",
+  "capabilities": {
+    "impressions": false,
+    "ctr": false,
+    "avg_view_duration": false,
+    "likes": true,
+    "comments": true,
+    "shares": false,
+    "favorites": false,
+    "followers": true,
+    "daily": false
+  },
+  "notes": "能力声明决定页面显示哪些列：标 false 的指标即使采集到也不会展示。"
+}

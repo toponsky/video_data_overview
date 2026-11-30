@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视频数据中台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div id="app"></div>
+  <div class="footer">
+    数据每天由采集器写入 <code>data/*.json</code>，站点只做展示。<br>
+    采集：Mac mini（ego-browser 复用登录态）· 展示：Raspberry Pi 5（nginx 静态托管）<br>
+    口径说明：各平台「播放」定义不同，跨平台对比请用「平台内分位」而非绝对值。
+  </div>
+</div>
+<script src="data/bundle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

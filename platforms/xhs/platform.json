@@ -1,0 +1,24 @@
+{
+  "id": "xhs",
+  "label": "小红书",
+  "label_en": "RED",
+  "order": 40,
+  "color": "#ff2442",
+  "home": "https://creator.xiaohongshu.com",
+  "status": "active",
+  "login": "创作服务平台需短信验证码单独登录",
+  "source": "创作服务平台 → 笔记管理（观看/点赞/收藏/评论/分享）",
+  "period": "lifetime",
+  "capabilities": {
+    "impressions": true,
+    "ctr": false,
+    "avg_view_duration": true,
+    "likes": true,
+    "comments": true,
+    "shares": true,
+    "favorites": true,
+    "followers": true,
+    "daily": true
+  },
+  "notes": "数据来自创作者后台 datacenter 接口（含曝光/完播/平均时长）"
+}

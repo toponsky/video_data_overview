@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "videostats 平台数据文件（data/<id>.json）",
+  "type": "object",
+  "required": ["platform", "updated_at", "videos"],
+  "properties": {
+    "platform": { "type": "string", "description": "必须与 platforms/<id> 目录名一致" },
+    "label": { "type": "string" },
+    "account": { "type": ["string", "null"] },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "period": { "type": "string", "enum": ["lifetime", "28d", "7d", "weekly", "custom"] },
+    "followers": { "type": ["number", "null"] },
+    "totals": {
+      "type": "object",
+      "properties": {
+        "views": { "type": "number" },
+        "impressions": { "type": ["number", "null"] },
+        "ctr": { "type": ["number", "null"], "description": "百分数，11.1 表示 11.1%" },
+        "avg_view_s": { "type": ["number", "null"] },
+        "videos": { "type": "number" },
+        "likes": { "type": ["number", "null"] },
+        "comments": { "type": ["number", "null"] }
+      }
+    },
+    "videos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "views"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "published_at": { "type": ["string", "null"] },
+          "duration_s": { "type": "number" },
+          "type": { "enum": ["short", "video"] },
+          "views": { "type": "number" },
+          "impressions": { "type": ["number", "null"] },
+          "ctr": { "type": ["number", "null"] },
+          "avg_view_s": { "type": ["number", "null"] },
+          "likes": { "type": ["number", "null"] },
+          "comments": { "type": ["number", "null"] },
+          "shares": { "type": ["number", "null"] },
+          "favorites": { "type": ["number", "null"] },
+          "tag": { "type": ["string", "null"], "description": "留空则由规则自动打标" }
+        }
+      }
+    }
+  }
+}
