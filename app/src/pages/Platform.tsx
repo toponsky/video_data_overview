@@ -137,7 +137,7 @@ export default function PlatformPage() {
     <div className="space-y-4">
       <Card
         title="按天查看"
-        hint="点某天＝看这天的增量（播放/点赞等）；视频表按发布时间筛选"
+        hint="点某天＝只看这天发布的视频；下方一行是该日的平台快照（累计播放 / 当日新增）"
         right={<span className="text-[11px] text-dim-2">{dayList.length} 天有数据</span>}
       >
         {dayList.length ? (
