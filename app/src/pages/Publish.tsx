@@ -311,11 +311,17 @@ export default function Publish() {
                       if (!e) return <td key={p} className="py-2 pr-3 text-dim-2">—</td>;
                       const st = STATUS_BADGE[e.status] ?? STATUS_BADGE.pending;
                       return (
-                        <td key={p} className="py-2 pr-3" title={e.error ?? ""}>
+                        <td key={p} className="py-2 pr-3"
+                            title={[e.error, typeof e.metrics?.views === "number" ? `播放 ${e.metrics.views}` : "还没抓到该平台的播放量"]
+                              .filter(Boolean).join(" · ")}>
                           {e.url
                             ? <a href={e.url} target="_blank" rel="noreferrer"><span className={`badge ${st.cls}`}>{st.t}</span></a>
                             : <span className={`badge ${st.cls}`}>{st.t}</span>}
-                          <span className="mt-1 block text-[10.5px] text-dim-2">{mdhm(e.started_at)}</span>
+                          <span className="mt-1 block text-[10.5px] tabular-nums">
+                            {typeof e.metrics?.views === "number"
+                              ? <span className="text-dim">{e.metrics.views.toLocaleString("en-US")}</span>
+                              : <span className="text-dim-2">—</span>}
+                          </span>
                         </td>
                       );
                     })}
