@@ -29,7 +29,7 @@ if changed:
 
 want=('const allowed = ["status","published_at","views","likes","shares","comments","note","platforms",'
       '"cost","cover","url","video_id","completion_rate","avg_view_s","recommends","follows",'
-      '"publish_method","variant","versions_json"];')
+      '"publish_method","variant","versions_json","selection_json"];')
 cs=open(CMP,encoding="utf-8").read()
 cs2=re.sub(r'const allowed = \[[^\]]*\];', want, cs)
 if cs2!=cs:
