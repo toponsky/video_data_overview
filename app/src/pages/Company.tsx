@@ -50,14 +50,14 @@ export default function CompanyPage() {
   const { data, error, loading } = useApi<CompanyData>("/api/company");
   const { data: rev } = useApi<{ items: any[] }>("/api/daily-reviews?days=60");
   const { data: fansData } = useApi<{ latest: any; history: any[]; sources: any[] }>("/api/fans");
-  const { data: costData } = useApi<{ items: any[] }>(
-    `/api/cost${activeDay ? `?from=${activeDay}&to=${activeDay}` : ""}`
-  );
   const [day, setDay] = useState<string | null>(null);
   const [curve, setCurve] = useState<string | null>(null);
 
   const days = data?.days ?? [];
   const activeDay = day ?? days[0]?.day ?? null;
+  const { data: costData } = useApi<{ items: any[] }>(
+    `/api/cost${activeDay ? `?from=${activeDay}&to=${activeDay}` : ""}`
+  );
   const items = useMemo(
     () => (data?.items ?? [])
       .filter((i) => (activeDay ? i.day === activeDay : true))
