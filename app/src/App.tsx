@@ -3,7 +3,6 @@ import { Component, useEffect, useState, type ReactNode } from "react";
 import Overview from "./pages/Overview";
 import PlatformPage from "./pages/Platform";
 import VideoPage from "./pages/Video";
-import ComparePage from "./pages/Compare";
 import PublishPage from "./pages/Publish";
 import PulsePage from "./pages/Pulse";
 import { ReportsList, ReportDetail } from "./pages/Reports";
@@ -45,10 +44,9 @@ function Sidebar() {
   const { data } = useApi<OverviewData>("/api/overview");
   const nav = [
     { to: "/", label: "总览", end: true },
-    { to: "/compare", label: "内容对比" },
-    { to: "/pulse", label: "热榜" },
     { to: "/company", label: "公司发布" },
     { to: "/publish", label: "发布记录" },
+    { to: "/pulse", label: "热榜" },
     { to: "/reports", label: "日报" },
   ];
   return (
@@ -168,10 +166,9 @@ function MobileBar() {
 
             <nav className="space-y-0.5">
               {item("/", "总览", true)}
-              {item("/compare", "内容对比")}
-              {item("/pulse", "热榜")}
               {item("/company", "公司发布")}
               {item("/publish", "发布记录")}
+              {item("/pulse", "热榜")}
               {item("/reports", "日报")}
             </nav>
 
@@ -201,7 +198,7 @@ function MobileBar() {
 function TopBar() {
   const loc = useLocation();
   const { data } = useApi<OverviewData>("/api/overview");
-  const title = loc.pathname === "/" ? "总览" : loc.pathname.startsWith("/compare") ? "内容类型对比" : loc.pathname.startsWith("/company") ? "公司发布" : loc.pathname.startsWith("/publish") ? "发布记录" : loc.pathname.startsWith("/pulse") ? "平台热榜" : loc.pathname.startsWith("/reports") ? "日报" : loc.pathname.startsWith("/p/") ? "平台详情" : "视频详情";
+  const title = loc.pathname === "/" ? "总览" : loc.pathname.startsWith("/company") ? "公司发布" : loc.pathname.startsWith("/publish") ? "发布记录" : loc.pathname.startsWith("/pulse") ? "平台热榜" : loc.pathname.startsWith("/reports") ? "日报" : loc.pathname.startsWith("/p/") ? "平台详情" : "视频详情";
   const dayView = loc.pathname.startsWith("/pulse") || loc.pathname.startsWith("/publish");
   return (
     <header className="hidden items-center justify-between gap-4 border-b border-line/70 px-6 py-3.5 lg:flex">
@@ -239,7 +236,6 @@ export default function App() {
             <Route path="/" element={<Overview />} />
             <Route path="/p/:id" element={<PlatformPage />} />
             <Route path="/v/:pid/:vid" element={<VideoPage />} />
-            <Route path="/compare" element={<ComparePage />} />
             <Route path="/company" element={<CompanyPage />} />
             <Route path="/publish" element={<PublishPage />} />
             <Route path="/pulse" element={<PulsePage />} />
