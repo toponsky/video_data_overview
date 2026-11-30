@@ -8,6 +8,8 @@ interface PubEvent {
   id: string; platform: string; day: string; started_at: string | null; finished_at: string | null;
   title: string | null; status: "success" | "failed" | "pending"; error: string | null; url: string | null;
   attempt: number; source_file: string | null; archived_at?: string | null;
+  // 服务端按「平台 + 标题前 12 字」匹配到的作品指标；匹配不上就是 undefined
+  metrics?: { views: number; likes: number; shares: number; comments: number } | null;
 }
 interface PubData {
   days: { day: string; total: number; ok: number; bad: number; platforms: Record<string, { n: number; ok: number; bad: number; pending: number; retries: number }> }[];
@@ -46,6 +48,7 @@ const thumbOf = (src: string | null) =>
 interface VideoRow {
   key: string; title: string; source: string | null; thumb: string | null;
   firstDay: string; firstAt: string; archivedAt: string | null; url: string | null;
+  views: number | null; viewsByPlatform: Record<string, number>;
   cells: Record<string, PubEvent | undefined>;
   hasChannels: boolean;
 }
@@ -80,6 +83,13 @@ export default function Publish() {
         cells[p] = list.find((e) => e.status === "success")
           ?? [...list].sort((a, b) => (b.started_at || "").localeCompare(a.started_at || ""))[0];
       }
+      const viewsByPlatform: Record<string, number> = {};
+      for (const p of COLUMNS) {
+        const e = cells[p];
+        const v = e?.metrics?.views;
+        if (typeof v === "number") viewsByPlatform[p] = v;
+      }
+      const viewsTotal = Object.values(viewsByPlatform).reduce((a, b) => a + b, 0);
       const urls = evs.filter((e) => e.status === "success" && e.url).map((e) => e.url!);
       const yt = evs.find((e) => e.platform === "youtube" && e.title)?.title;
       const longest = [...evs].filter((e) => e.title).sort((a, b) => (b.title?.length ?? 0) - (a.title?.length ?? 0))[0]?.title;
@@ -91,6 +101,8 @@ export default function Publish() {
         firstDay: first.day,
         firstAt: first.started_at ?? "",
         archivedAt: evs.find((e) => e.archived_at)?.archived_at ?? null,
+        views: Object.keys(viewsByPlatform).length ? viewsTotal : null,
+        viewsByPlatform,
         url: urls[0] ?? null,
         cells,
         hasChannels: evs.some((e) => e.platform === "channels"),
@@ -245,6 +257,7 @@ export default function Publish() {
                 <th className="py-2 pr-3">视频</th>
                 <th className="py-2 pr-3">归档时间</th>
                 <th className="py-2 pr-3">发布时间</th>
+                <th className="py-2 pr-3">播放量</th>
                 {COLUMNS.map((p) => (
                   <th key={p} className="py-2 pr-3">
                     <span className="inline-flex items-center gap-1.5">
@@ -286,6 +299,13 @@ export default function Publish() {
                         : <span className="text-dim-2">待归档</span>}
                     </td>
                     <td className="py-2 pr-3 whitespace-nowrap text-dim">{mdhm(r.firstAt)}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap tabular-nums"
+                        title={r.views === null ? "各平台都还没抓到这条视频的播放数据"
+                          : Object.entries(r.viewsByPlatform).map(([k, v]) => `${PLATFORMS[k]?.label ?? k} ${v}`).join(" · ")}>
+                      {r.views === null
+                        ? <span className="text-dim-2">—</span>
+                        : r.views.toLocaleString("en-US")}
+                    </td>
                     {COLUMNS.map((p) => {
                       const e = r.cells[p];
                       if (!e) return <td key={p} className="py-2 pr-3 text-dim-2">—</td>;
@@ -304,7 +324,7 @@ export default function Publish() {
               })}
               {!dayRows.length && (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-dim-2">
+                  <td colSpan={7} className="py-6 text-center text-dim-2">
                     这一天没有新的视频首发{events.length ? `（有 ${events.length} 条平台记录，但所属视频首发在别的日子）` : ""}
                   </td>
                 </tr>
