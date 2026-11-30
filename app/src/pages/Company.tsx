@@ -186,7 +186,11 @@ export default function CompanyPage() {
                         </span>
                       </span>
                     </td>
-                    <td className="py-2 pr-3 text-dim">{hhmm(i.published_at || i.created_at)}</td>
+                    <td className="py-2 pr-3 text-dim">
+                      {i.published_at
+                        ? <span title="发布时间">发布 {hhmm(i.published_at)}</span>
+                        : <span className="text-dim-2" title="还没发布，这是制作时间">制作 {hhmm(i.created_at)}</span>}
+                    </td>
                     <td className="py-2 pr-3"><span className="rounded-md px-1.5 py-0.5 text-[11px]" style={{ background: ty.c + "22", color: ty.c }}>{ty.t}</span></td>
                     <td className="py-2 pr-3 text-dim">{plats.map((p: string) => PLATFORM_LABEL[p] ?? p).join(" / ") || "—"}</td>
                     <td className="py-2 pr-3"><span className={`badge ${st.cls}`}>{st.t}</span></td>
@@ -196,7 +200,21 @@ export default function CompanyPage() {
                         : <span className="text-dim-2">—</span>}
                     </td>
                     <td className="py-2 pr-3 text-[11px]">
-                      {i.variant ? <span className="rounded bg-white/10 px-1.5 py-0.5">{i.variant}</span> : <span className="text-dim-2">—</span>}
+                      {(() => {
+                        let vs: any[] = [];
+                        try { vs = JSON.parse(i.versions_json || "[]"); } catch { vs = []; }
+                        if (!vs.length) return <span className="text-dim-2">—</span>;
+                        return (
+                          <span className="flex flex-wrap gap-1">
+                            {vs.map((v) => (
+                              <a key={v.label} href={v.url || "#"} target="_blank" rel="noreferrer"
+                                 className={`rounded px-1.5 py-0.5 ${v.label === i.variant ? "bg-sky-500/25 text-sky-200" : "bg-white/5 text-dim hover:text-sky-300"}`}>
+                                {v.label} ▶
+                              </a>
+                            ))}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-2 pr-3 text-right">{i.views || 0}</td>
                     <td className="py-2 pr-3 text-right">{i.likes || 0}</td>
