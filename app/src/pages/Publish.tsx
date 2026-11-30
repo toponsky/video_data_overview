@@ -118,7 +118,7 @@ export default function Publish() {
               }`}
             >
               {d.day.slice(5)} <span className="text-dim-2">· {d.total} 次</span>
-              {d.bad > 0 && <span className="ml-1 text-rose-300">{d.bad} 失败</span>}
+              {d.bad > 0 && <span className="text-rose-300"> · {d.bad} 失败</span>}
             </button>
           ))}
         </div>
@@ -136,30 +136,31 @@ export default function Publish() {
       </Card>
 
       <Card title="平台分布" hint={`${selected} · 各平台发布条数与结果`}>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {Object.entries(PLATFORMS).map(([id, p]) => {
-            const c = day.platforms[id];
-            return (
-              <div key={id} className="rounded-xl border border-line/60 px-3 py-2.5">
-                <div className="flex items-center gap-2 text-[12px]">
-                  <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
-                  <span className="text-ink">{p.label}</span>
-                  <span className="ml-auto text-[11px] text-dim-2">{c ? `${c.n} 次` : "无"}</span>
-                </div>
-                {c ? (
-                  <div className="mt-1.5 flex items-baseline gap-2">
-                    <span className="text-lg font-semibold tabular-nums text-emerald-300">{c.ok}</span>
-                    <span className="text-[11px] text-dim-2">成功</span>
-                    {c.bad > 0 && <span className="text-[11.5px] text-rose-300">/ {c.bad} 失败</span>}
-                    {c.pending > 0 && <span className="text-[11px] text-amber-300">/ {c.pending} 未完成</span>}
+        {platformCount === 0 ? (
+          <div className="text-[12px] text-dim-2">这一天还没有发布记录</div>
+        ) : (
+          <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[12px] sm:grid-cols-4">
+            {Object.entries(PLATFORMS)
+              .filter(([id]) => day.platforms[id])
+              .map(([id, p]) => {
+                const c = day.platforms[id];
+                return (
+                  <div key={id} className="flex items-baseline justify-between border-b border-line/30 py-1">
+                    <span className="flex items-center gap-1.5 text-dim">
+                      <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+                      {p.label}
+                    </span>
+                    <span className="tabular-nums">
+                      {c.n} 次 · <span className="text-emerald-300">{c.ok} 成功</span>
+                      {c.bad > 0 && <span className="text-rose-300"> / {c.bad} 失败</span>}
+                      {c.pending > 0 && <span className="text-amber-300"> / {c.pending} 未完成</span>}
+                      {c.retries > 0 && <span className="text-dim-2"> · 重试 {c.retries}</span>}
+                    </span>
                   </div>
-                ) : (
-                  <div className="mt-1.5 text-[11.5px] text-dim-2">当天没有发布</div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                );
+              })}
+          </div>
+        )}
       </Card>
 
       <Card
