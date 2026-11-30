@@ -17,7 +17,7 @@ interface CompanyItem {
   video_path: string | null; note: string | null; cost: number;
   video_id: string | null; completion_rate: number | null; avg_view_s: number | null;
   recommends: number | null; follows: number | null;
-  publish_method: string | null; variant: string | null; versions_json: string | null;
+  publish_method: string | null; variant: string | null; versions_json: string | null; selection_json: string | null;
   cover: string | null; url: string | null;
   created_at: string; updated_at: string;
 }
@@ -52,6 +52,7 @@ export default function CompanyPage() {
   const { data: fansData } = useApi<{ latest: any; history: any[]; sources: any[] }>("/api/fans");
   const [day, setDay] = useState<string | null>(null);
   const [curve, setCurve] = useState<string | null>(null);
+  const [reasonFor, setReasonFor] = useState<any | null>(null);
 
   const days = data?.days ?? [];
   const activeDay = day ?? days[0]?.day ?? null;
@@ -194,6 +195,7 @@ export default function CompanyPage() {
                 <th className="py-2 pr-3">状态</th>
                 <th className="py-2 pr-3">渠道</th>
                 <th className="py-2 pr-3">版本</th>
+                <th className="py-2 pr-3">理由</th>
                 <th className="py-2 pr-3 text-right">播放</th>
                 <th className="py-2 pr-3 text-right">点赞</th>
                 <th className="py-2 pr-3 text-right">转发</th>
@@ -249,6 +251,11 @@ export default function CompanyPage() {
                     <td className="py-2 pr-3 text-[11px]">
                       {i.publish_method === "api" ? <span className="text-emerald-300">API</span>
                         : i.publish_method === "ui" ? <span className="text-amber-300">网页</span>
+                        : <span className="text-dim-2">—</span>}
+                    </td>
+                    <td className="py-2 pr-3 text-[11px]">
+                      {i.selection_json
+                        ? <button className="text-sky-300" onClick={() => { let r: any = null; try { r = JSON.parse(i.selection_json!); } catch {} setReasonFor(r ? { ...r, title: i.title, slug: i.slug } : null); }}>看理由</button>
                         : <span className="text-dim-2">—</span>}
                     </td>
                     <td className="py-2 pr-3 text-[11px]">
@@ -314,6 +321,51 @@ export default function CompanyPage() {
           </Card>
         );
       })()}
+
+      {reasonFor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setReasonFor(null)}>
+          <div className="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-xl border border-line bg-panel p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-start justify-between gap-4">
+              <div>
+                <div className="text-[13px] font-medium">选版理由 · {reasonFor.chosen}</div>
+                <div className="mt-0.5 text-[11px] text-dim-2">{reasonFor.title}</div>
+              </div>
+              <button className="rounded border border-line px-2 py-1 text-[11px] text-dim" onClick={() => setReasonFor(null)}>关闭</button>
+            </div>
+
+            <table className="w-full text-[12px]">
+              <thead className="text-[11px] text-dim-2">
+                <tr>
+                  <th className="py-1 text-left font-normal">版本</th>
+                  <th className="py-1 text-right font-normal">动作</th>
+                  <th className="py-1 text-right font-normal">合理性</th>
+                  <th className="py-1 text-right font-normal">时长</th>
+                  <th className="py-1 text-right font-normal">电平</th>
+                  <th className="py-1 text-right font-normal">综合</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(reasonFor.versions || []).map((v: any) => (
+                  <tr key={v.label} className={v.label === reasonFor.chosen ? "text-sky-200" : ""}>
+                    <td className="py-1">{v.label}{v.label === reasonFor.chosen ? " ✓" : ""}</td>
+                    <td className="py-1 text-right">{v.scores?.motion ?? "—"}</td>
+                    <td className="py-1 text-right">{v.scores?.logic ?? "—"}</td>
+                    <td className="py-1 text-right">{v.scores?.dur ?? "—"}s</td>
+                    <td className="py-1 text-right">{v.scores?.mean_db ?? "—"} dB</td>
+                    <td className="py-1 text-right font-medium">{v.scores?.total ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="mt-4 space-y-2 text-[12px] leading-5">
+              <div><span className="text-dim-2">原因：</span>{reasonFor.reason}</div>
+              <div><span className="text-dim-2">总结：</span>{reasonFor.summary}</div>
+              <div className="text-[11px] text-dim-2">生成于 {reasonFor.generated_at}</div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

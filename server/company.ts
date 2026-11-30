@@ -82,7 +82,7 @@ export function upsertCompany(input: any) {
 export function patchCompany(slug: string, fields: any) {
   initCompany();
   const now = new Date().toISOString();
-  const allowed = ["status","published_at","views","likes","shares","comments","note","platforms","cost","cover","url","video_id","completion_rate","avg_view_s","recommends","follows","publish_method","variant","versions_json"];
+  const allowed = ["status","published_at","views","likes","shares","comments","note","platforms","cost","cover","url","video_id","completion_rate","avg_view_s","recommends","follows","publish_method","variant","versions_json","selection_json"];
   return q((db) => {
     const sets: string[] = []; const args: any[] = [];
     for (const k of allowed) {
