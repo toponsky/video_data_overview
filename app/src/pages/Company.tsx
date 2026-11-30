@@ -184,7 +184,7 @@ export default function CompanyPage() {
 
       <Card title={`${activeDay ?? "全部"} 明细`}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left text-[12px]">
+          <table className="w-full min-w-[1240px] text-left text-[12px]">
             <thead className="text-[11px] text-dim-2">
               <tr className="border-b border-line/60">
                 <th className="py-2 pr-3">题目</th>
@@ -254,11 +254,6 @@ export default function CompanyPage() {
                         : <span className="text-dim-2">—</span>}
                     </td>
                     <td className="py-2 pr-3 text-[11px]">
-                      {i.selection_json
-                        ? <button className="text-sky-300" onClick={() => { let r: any = null; try { r = JSON.parse(i.selection_json!); } catch {} setReasonFor(r ? { ...r, title: i.title, slug: i.slug } : null); }}>看理由</button>
-                        : <span className="text-dim-2">—</span>}
-                    </td>
-                    <td className="py-2 pr-3 text-[11px]">
                       {(() => {
                         let vs: any[] = [];
                         try { vs = JSON.parse(i.versions_json || "[]"); } catch { vs = []; }
@@ -274,6 +269,11 @@ export default function CompanyPage() {
                           </span>
                         );
                       })()}
+                    </td>
+                    <td className="py-2 pr-3 text-[11px]">
+                      {i.selection_json
+                        ? <button className="text-sky-300" onClick={() => { let r: any = null; try { r = JSON.parse(i.selection_json!); } catch {} setReasonFor(r ? { ...r, title: i.title, slug: i.slug } : null); }}>看理由</button>
+                        : <span className="text-dim-2">—</span>}
                     </td>
                     <td className="py-2 pr-3 text-right">{i.views || 0}</td>
                     <td className="py-2 pr-3 text-right">{i.likes || 0}</td>
