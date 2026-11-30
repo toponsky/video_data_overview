@@ -58,6 +58,7 @@ export default function CompanyPage() {
   const { data: costData } = useApi<{ items: any[] }>(
     `/api/cost${activeDay ? `?from=${activeDay}&to=${activeDay}` : ""}`
   );
+  const { data: costAll } = useApi<{ items: any[] }>("/api/cost");
   const items = useMemo(
     () => (data?.items ?? [])
       .filter((i) => (activeDay ? i.day === activeDay : true))
@@ -125,34 +126,45 @@ export default function CompanyPage() {
 
       <Card title="成本明细">
         {(() => {
-          const rows = costData?.items ?? [];
           const labels: Record<string, string> = {
             network: "网费", power: "电费", llm: "LLM（DeepSeek）",
-            volc: "火山 Seedance", tikhub: "TikHub（采集）", collect: "TikHub（采集）", storage: "存储", other: "其他", daily: "其他",
+            volc: "火山 Seedance", tikhub: "TikHub（采集）", collect: "TikHub（采集）",
+            storage: "存储", other: "其他", daily: "其他",
           };
-          const by: Record<string, number> = {};
-          for (const r of rows) {
-            const k = labels[r.category] || r.category || "其他";
-            by[k] = (by[k] || 0) + (Number(r.amount_cny) || 0);
-          }
-          const total = Object.values(by).reduce((a, b) => a + b, 0);
-          const keys = Object.keys(by).sort((a, b) => by[b] - by[a]);
+          const agg = (rows: any[]) => {
+            const by: Record<string, number> = {};
+            for (const r of rows) {
+              const k = labels[r.category] || r.category || "其他";
+              by[k] = (by[k] || 0) + (Number(r.amount_cny) || 0);
+            }
+            return by;
+          };
+          const day = agg(costData?.items ?? []);
+          const all = agg(costAll?.items ?? []);
+          const keys = Array.from(new Set([...Object.keys(all), ...Object.keys(day)]))
+            .sort((a, b) => (all[b] || 0) - (all[a] || 0));
+          const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
           return (
             <div className="text-[12px]">
-              <div className="mb-2 flex items-baseline gap-2">
-                <span className="text-dim-2">总开销</span>
-                <span className="text-xl font-semibold text-amber-300">{total.toFixed(2)} 元</span>
-                <span className="text-dim-2">（{activeDay || "全部"}）</span>
+              <div className="mb-2 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+                <span><span className="text-dim-2">当日</span> <span className="text-lg font-semibold text-amber-300">{sum(day).toFixed(2)} 元</span></span>
+                <span><span className="text-dim-2">累计</span> <span className="text-lg font-semibold">{sum(all).toFixed(2)} 元</span></span>
               </div>
-              {keys.length === 0 && <div className="text-dim-2">这一天还没有成本记录</div>}
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
-                {keys.map((k) => (
-                  <div key={k} className="flex justify-between border-b border-line/30 py-1">
-                    <span className="text-dim">{k}</span>
-                    <span>{by[k].toFixed(2)} 元</span>
-                  </div>
-                ))}
-              </div>
+              {keys.length === 0 && <div className="text-dim-2">还没有成本记录</div>}
+              <table className="w-full max-w-[520px]">
+                <thead className="text-[11px] text-dim-2">
+                  <tr><th className="text-left font-normal">类目</th><th className="text-right font-normal">当日</th><th className="text-right font-normal">累计</th></tr>
+                </thead>
+                <tbody>
+                  {keys.map((k) => (
+                    <tr key={k} className="border-b border-line/30">
+                      <td className="py-1 text-dim">{k}</td>
+                      <td className="py-1 text-right">{day[k] ? day[k].toFixed(2) : "—"}</td>
+                      <td className="py-1 text-right">{(all[k] || 0).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           );
         })()}
