@@ -15,7 +15,7 @@ export default function PlatformPage() {
   const { data, error, loading } = useApi<Platform>(`/api/platforms/${id}`);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "views", dir: -1 });
   const [filter, setFilter] = useState<Filter>("all");
-  const { inRange, label: rangeLabel, from: rangeFrom, to: rangeTo, mode } = useRange();
+  const { inRange, label: rangeLabel, from: rangeFrom, to: rangeTo, mode, preset, setCustom, setMode } = useRange();
   const mqs = new URLSearchParams({ mode });
   if (rangeFrom) mqs.set("from", rangeFrom);
   if (rangeTo) mqs.set("to", rangeTo);
@@ -26,6 +26,28 @@ export default function PlatformPage() {
   const { data: topDelta } = useApi<any>(mode === "delta" ? `/api/top-delta?${tqs.toString()}` : "/api/top-delta?limit=0");
   const [q, setQ] = useState("");
 
+
+  // 按天查看：每天取最后一条快照，和前一天相减得到「当日新增播放」
+  const { data: snaps } = useApi<any[]>(`/api/snapshots/${id}`);
+  const dayList = useMemo(() => {
+    const byDay = new Map<string, any>();
+    for (const s of snaps ?? []) {
+      const day = String(s.captured_at ?? "").slice(0, 10);
+      if (!day) continue;
+      byDay.set(day, s); // 同一天多条快照，后来的覆盖前面的
+    }
+    const days = [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+    return days.map(([day, s], i) => {
+      const prev = days[i + 1]?.[1];
+      const views = Number(s.views) || 0;
+      return {
+        day,
+        views,
+        videos: Number(s.videos) || 0,
+        delta: prev ? views - (Number(prev.views) || 0) : null,
+      };
+    });
+  }, [snaps]);
 
   // 有的平台列表页拿不到发布时间（如小红书旧数据），此时忽略时间筛选但保留其他筛选
   const hasDates = !!data?.videos.some((v) => !!toDate(v.published_at));
@@ -109,8 +131,41 @@ export default function PlatformPage() {
     </th>
   );
 
+  const dayActive = (d: string) => preset === "custom" && rangeFrom === d && rangeTo === d;
+
   return (
     <div className="space-y-4">
+      <Card
+        title="按天查看"
+        hint="点某天＝看这天的增量（播放/点赞等）；视频表按发布时间筛选"
+        right={<span className="text-[11px] text-dim-2">{dayList.length} 天有数据</span>}
+      >
+        {dayList.length ? (
+          <div className="flex flex-wrap gap-2">
+            {dayList.map((d) => {
+              const active = dayActive(d.day);
+              return (
+                <button
+                  key={d.day}
+                  onClick={() => { setCustom(d.day, d.day); setMode("delta"); }}
+                  title={`${d.day}：累计播放 ${fmt(d.views)}${d.delta === null ? "" : ` · 当日新增 ${fmt(d.delta)}`}`}
+                  className={`rounded-lg border px-3 py-1.5 text-[12px] tabular-nums transition ${
+                    active ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
+                  }`}
+                >
+                  {d.day.slice(5)}
+                  {d.delta === null
+                    ? <span className="text-dim-2"> · {fmt(d.views)}</span>
+                    : <span className={d.delta > 0 ? "text-emerald-300/90" : "text-dim-2"}> · +{fmt(d.delta)}</span>}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="text-[12px] text-dim-2">还没有每日快照（每天采集后才会有一条）</div>
+        )}
+      </Card>
+
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <h1 className="flex items-center gap-2.5 text-xl font-semibold">{data.label}
