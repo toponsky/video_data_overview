@@ -154,9 +154,11 @@ export default function PlatformPage() {
                   }`}
                 >
                   {d.day.slice(5)}
-                  {d.delta === null
-                    ? <span className="text-dim-2"> · {fmt(d.views)}</span>
-                    : <span className={d.delta > 0 ? "text-emerald-300/90" : "text-dim-2"}> · +{fmt(d.delta)}</span>}
+                  {d.delta !== null && (
+                    d.delta > 0
+                      ? <span className="text-emerald-300/90"> · +{fmt(d.delta)}</span>
+                      : <span className="text-dim-2"> · +0</span>
+                  )}
                 </button>
               );
             })}
