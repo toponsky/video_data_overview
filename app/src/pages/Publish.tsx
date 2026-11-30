@@ -1,12 +1,13 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useApi, fmt } from "../lib/api";
+import { useApi } from "../lib/api";
 import { Card, Stat, Loading, Empty } from "../components/ui";
 import { Chart, errorBarOption } from "../components/charts";
 
 interface PubEvent {
   id: string; platform: string; day: string; started_at: string | null; finished_at: string | null;
-  title: string | null; status: "success" | "failed" | "pending"; error: string | null; url: string | null; attempt: number;
+  title: string | null; status: "success" | "failed" | "pending"; error: string | null; url: string | null;
+  attempt: number; source_file: string | null;
 }
 interface PubData {
   days: { day: string; total: number; ok: number; bad: number; platforms: Record<string, { n: number; ok: number; bad: number; pending: number; retries: number }> }[];
@@ -22,7 +23,8 @@ const PLATFORMS: Record<string, { label: string; color: string }> = {
   xhs: { label: "小红书", color: "#ff2442" },
 };
 
-const hhmm = (iso: string | null) => (iso ? iso.slice(11, 16) : "—");
+// 明细表只展开这三列（视频号不占列，见 2026-11-30 决策）
+const COLUMNS = ["xhs", "douyin", "youtube"] as const;
 
 const STATUS_BADGE: Record<string, { t: string; cls: string }> = {
   success: { t: "成功", cls: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" },
@@ -30,15 +32,78 @@ const STATUS_BADGE: Record<string, { t: string; cls: string }> = {
   pending: { t: "未完成", cls: "border-line text-dim-2" },
 };
 
+const mdhm = (iso: string | null) => (iso ? `${iso.slice(5, 10)} ${iso.slice(11, 16)}` : "—");
+
+function phThumb(seed: string, ch: string) {
+  let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="108" height="192"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="hsl(${h},38%,24%)"/><stop offset="100%" stop-color="hsl(${(h + 40) % 360},45%,16%)"/></linearGradient></defs><rect width="108" height="192" rx="8" fill="url(#g)"/><text x="54" y="115" font-size="44" font-family="PingFang SC,sans-serif" fill="rgba(255,255,255,.65)" text-anchor="middle">${ch}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+const thumbOf = (src: string | null) =>
+  src ? `/thumbs/${src.replace(/\.(mp4|mov|m4v)$/i, "")}.jpg` : null;
+
+interface VideoRow {
+  key: string; title: string; source: string | null; thumb: string | null;
+  firstDay: string; firstAt: string; url: string | null;
+  cells: Record<string, PubEvent | undefined>;
+  hasChannels: boolean;
+}
+
 export default function Publish() {
   const [sp, setSp] = useSearchParams();
   const { data, error, loading } = useApi<PubData>("/api/publish?days=180");
 
-  // 日期倒序，默认最新一天（与公司发布页一致：一次只看一天）
   const days = useMemo(
     () => [...(data?.days ?? [])].sort((a, b) => b.day.localeCompare(a.day)),
     [data],
   );
+
+  // 行 = 视频：按 source_file 归并（没有 source_file 的老记录用标题兜底，各自成行）
+  const rows = useMemo<VideoRow[]>(() => {
+    const groups = new Map<string, PubEvent[]>();
+    for (const e of data?.events ?? []) {
+      const key = e.source_file ? `f:${e.source_file}` : `t:${e.title ?? e.id}`;
+      const arr = groups.get(key) ?? [];
+      arr.push(e);
+      groups.set(key, arr);
+    }
+    const out: VideoRow[] = [];
+    for (const [key, evs] of groups) {
+      const sorted = [...evs].sort((a, b) => (a.started_at || "").localeCompare(b.started_at || ""));
+      const first = sorted[0];
+      const cells: Record<string, PubEvent | undefined> = {};
+      for (const p of COLUMNS) {
+        const list = evs.filter((e) => e.platform === p);
+        if (!list.length) continue;
+        // 同平台若有多条（重试），成功优先，其次最新一条
+        cells[p] = list.find((e) => e.status === "success")
+          ?? [...list].sort((a, b) => (b.started_at || "").localeCompare(a.started_at || ""))[0];
+      }
+      const urls = evs.filter((e) => e.status === "success" && e.url).map((e) => e.url!);
+      const yt = evs.find((e) => e.platform === "youtube" && e.title)?.title;
+      const longest = [...evs].filter((e) => e.title).sort((a, b) => (b.title?.length ?? 0) - (a.title?.length ?? 0))[0]?.title;
+      out.push({
+        key,
+        title: yt || longest || "（无标题）",
+        source: first.source_file,
+        thumb: thumbOf(first.source_file),
+        firstDay: first.day,
+        firstAt: first.started_at ?? "",
+        url: urls[0] ?? null,
+        cells,
+        hasChannels: evs.some((e) => e.platform === "channels"),
+      });
+    }
+    return out;
+  }, [data]);
+
+  // 每个「首发日」有多少个视频
+  const videoCountByDay = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(r.firstDay, (m.get(r.firstDay) ?? 0) + 1);
+    return m;
+  }, [rows]);
 
   if (loading) return <Loading rows={3} />;
   if (error || !data) return <Card title="加载失败">{error}</Card>;
@@ -63,9 +128,15 @@ export default function Publish() {
     setSp(next);
   };
 
+  // 该日有动作的平台记录（用于总览/失败原因）
   const events = data.events
     .filter((e) => e.day === selected)
     .sort((a, b) => (a.started_at || "").localeCompare(b.started_at || ""));
+
+  // 明细表：只列「首次发布在该日」的视频，一个视频一行
+  const dayRows = rows
+    .filter((r) => r.firstDay === selected)
+    .sort((a, b) => b.firstAt.localeCompare(a.firstAt));
 
   const retries = Object.values(day.platforms).reduce((a, p) => a + (p.retries || 0), 0);
   const platformCount = Object.keys(day.platforms).length;
@@ -83,8 +154,6 @@ export default function Publish() {
     .sort((a, b) => b.value - a.value)
     .slice(0, 8);
 
-  const times = [...new Set(events.map((e) => hhmm(e.started_at)).filter((t) => t !== "—"))].sort();
-
   const dayIndex = days.findIndex((d) => d.day === selected);
   const prevDay = days[dayIndex + 1]?.day;
   const nextDay = days[dayIndex - 1]?.day;
@@ -93,6 +162,7 @@ export default function Publish() {
     <div className="space-y-4">
       <Card
         title="按天查看"
+        hint="日期是「视频首次发布」的日期；一个视频只出现一次"
         right={
           <div className="flex overflow-hidden rounded-lg border border-line bg-[#0a1119]">
             <button
@@ -118,13 +188,14 @@ export default function Publish() {
               }`}
             >
               {d.day.slice(5)} <span className="text-dim-2">· {d.total} 次</span>
+              {videoCountByDay.get(d.day) ? <span className="text-dim-2"> / {videoCountByDay.get(d.day)} 视频</span> : null}
               {d.bad > 0 && <span className="text-rose-300"> · {d.bad} 失败</span>}
             </button>
           ))}
         </div>
       </Card>
 
-      <Card title="发布总览" hint={`${selected} · 每天 04:00 自动发布 · 共 ${data.totals.days} 天有记录`}>
+      <Card title="发布总览" hint={`${selected} · 按平台记录统计 · 共 ${data.totals.days} 天有记录`}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
           <Stat label="当日尝试" value={day.total} sub="含重试" />
           <Stat label="成功" value={day.ok} />
@@ -165,43 +236,70 @@ export default function Publish() {
 
       <Card
         title={`${selected} 发布明细`}
-        hint={`${events.length} 条 · 按发布时间排序${times.length ? ` · 发布时刻 ${times.join(" · ")}` : ""}`}
+        hint={`${dayRows.length} 个视频 · 本日平台记录 ${events.length} 条归并而来 · 每格为各平台发布结果`}
       >
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left text-[12px]">
+          <table className="w-full min-w-[760px] text-left text-[12px]">
             <thead className="text-[11px] text-dim-2">
               <tr className="border-b border-line/60">
-                <th className="py-2 pr-3">时间</th>
-                <th className="py-2 pr-3">平台</th>
                 <th className="py-2 pr-3">视频</th>
-                <th className="py-2 pr-3">结果</th>
-                <th className="py-2 pr-3">次数</th>
-                <th className="py-2 pr-3">原因</th>
+                {COLUMNS.map((p) => (
+                  <th key={p} className="py-2 pr-3">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full" style={{ background: PLATFORMS[p].color }} />
+                      {PLATFORMS[p].label}
+                    </span>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {events.map((e) => {
-                const p = PLATFORMS[e.platform] ?? { label: e.platform, color: "#8ea0b5" };
-                const st = STATUS_BADGE[e.status] ?? STATUS_BADGE.pending;
+              {dayRows.map((r) => {
+                const ph = phThumb(r.key, (r.title || "视").slice(0, 1));
                 return (
-                  <tr key={e.id} className="border-b border-line/40">
-                    <td className="py-2 pr-3 whitespace-nowrap text-dim">{hhmm(e.started_at)}</td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      <span style={{ color: p.color }}>●</span> {p.label}
+                  <tr key={r.key} className="border-b border-line/40 align-top">
+                    <td className="py-2 pr-3">
+                      <span className="flex items-center gap-2">
+                        {r.url
+                          ? <a href={r.url} target="_blank" rel="noreferrer" className="shrink-0">
+                              <img src={r.thumb ?? ph} alt="" onError={(e) => { e.currentTarget.src = ph; }}
+                                   className="h-[48px] w-[27px] rounded object-cover" />
+                            </a>
+                          : <img src={r.thumb ?? ph} alt="" onError={(e) => { e.currentTarget.src = ph; }}
+                                 className="h-[48px] w-[27px] shrink-0 rounded object-cover" />}
+                        <span className="min-w-0">
+                          {r.url
+                            ? <a className="hover:text-sky-300" href={r.url} target="_blank" rel="noreferrer">{r.title}</a>
+                            : r.title}
+                          <span className="block text-[10.5px] text-dim-2">
+                            首发 {mdhm(r.firstAt)}
+                            {r.hasChannels && <span className="ml-2">· 另有视频号</span>}
+                          </span>
+                        </span>
+                      </span>
                     </td>
-                    <td className="max-w-[320px] truncate py-2 pr-3" title={e.title ?? ""}>
-                      {e.url
-                        ? <a href={e.url} target="_blank" rel="noreferrer" className="hover:text-sky-300">{e.title ?? "（无标题）"}</a>
-                        : (e.title ?? "（无标题）")}
-                    </td>
-                    <td className="py-2 pr-3"><span className={`badge ${st.cls}`}>{st.t}</span></td>
-                    <td className="py-2 pr-3">{e.attempt > 1 ? <span className="text-amber-300">第 {e.attempt} 次</span> : <span className="text-dim-2">首次</span>}</td>
-                    <td className="py-2 pr-3 text-[11px] text-rose-300/80">{e.error ?? ""}</td>
+                    {COLUMNS.map((p) => {
+                      const e = r.cells[p];
+                      if (!e) return <td key={p} className="py-2 pr-3 text-dim-2">—</td>;
+                      const st = STATUS_BADGE[e.status] ?? STATUS_BADGE.pending;
+                      return (
+                        <td key={p} className="py-2 pr-3" title={e.error ?? ""}>
+                          {e.url
+                            ? <a href={e.url} target="_blank" rel="noreferrer"><span className={`badge ${st.cls}`}>{st.t}</span></a>
+                            : <span className={`badge ${st.cls}`}>{st.t}</span>}
+                          <span className="mt-1 block text-[10.5px] text-dim-2">{mdhm(e.started_at)}</span>
+                        </td>
+                      );
+                    })}
                   </tr>
                 );
               })}
-              {!events.length && (
-                <tr><td colSpan={6} className="py-6 text-center text-dim-2">这一天没有发布记录</td></tr>
+              {!dayRows.length && (
+                <tr>
+                  <td colSpan={4} className="py-6 text-center text-dim-2">
+                    这一天没有新的视频首发{events.length ? `（有 ${events.length} 条平台记录，但所属视频首发在别的日子）` : ""}
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
@@ -209,7 +307,7 @@ export default function Publish() {
       </Card>
 
       {errors.length > 0 && (
-        <Card title="失败原因分布" hint={`${selected} · 按错误码聚合`}>
+        <Card title="失败原因分布" hint={`${selected} · 按错误码聚合（按平台记录统计）`}>
           <Chart option={errorBarOption(errors)} height={Math.max(140, errors.length * 34 + 30)} />
         </Card>
       )}
