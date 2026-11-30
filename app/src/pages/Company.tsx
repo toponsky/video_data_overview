@@ -117,6 +117,41 @@ export default function CompanyPage() {
         </Card>
       )}
 
+      <Card title="成本明细">
+        {(() => {
+          const rows = costData?.items ?? [];
+          const labels: Record<string, string> = {
+            network: "网费", power: "电费", llm: "LLM（DeepSeek）",
+            volc: "火山 Seedance", collect: "数据采集", storage: "存储", other: "其他", daily: "其他",
+          };
+          const by: Record<string, number> = {};
+          for (const r of rows) {
+            const k = labels[r.category] || r.category || "其他";
+            by[k] = (by[k] || 0) + (Number(r.amount_cny) || 0);
+          }
+          const total = Object.values(by).reduce((a, b) => a + b, 0);
+          const keys = Object.keys(by).sort((a, b) => by[b] - by[a]);
+          return (
+            <div className="text-[12px]">
+              <div className="mb-2 flex items-baseline gap-2">
+                <span className="text-dim-2">总开销</span>
+                <span className="text-xl font-semibold text-amber-300">{total.toFixed(2)} 元</span>
+                <span className="text-dim-2">（{activeDay || "全部"}）</span>
+              </div>
+              {keys.length === 0 && <div className="text-dim-2">这一天还没有成本记录</div>}
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
+                {keys.map((k) => (
+                  <div key={k} className="flex justify-between border-b border-line/30 py-1">
+                    <span className="text-dim">{k}</span>
+                    <span>{by[k].toFixed(2)} 元</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+      </Card>
+
       <Card title="按天查看">
         <div className="flex flex-wrap gap-2">
           {days.map((d) => (
