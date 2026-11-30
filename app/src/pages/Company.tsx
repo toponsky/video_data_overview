@@ -137,7 +137,8 @@ export default function CompanyPage() {
             <thead className="text-[11px] text-dim-2">
               <tr className="border-b border-line/60">
                 <th className="py-2 pr-3">题目</th>
-                <th className="py-2 pr-3">时间</th>
+                <th className="py-2 pr-3">制作</th>
+                <th className="py-2 pr-3">发布</th>
                 <th className="py-2 pr-3">类型</th>
                 <th className="py-2 pr-3">平台</th>
                 <th className="py-2 pr-3">状态</th>
@@ -186,10 +187,11 @@ export default function CompanyPage() {
                         </span>
                       </span>
                     </td>
-                    <td className="py-2 pr-3 text-dim">
+                    <td className="py-2 pr-3 text-dim" title="制作时间">{hhmm(i.created_at)}</td>
+                    <td className="py-2 pr-3" title="发布时间">
                       {i.published_at
-                        ? <span title="发布时间">发布 {hhmm(i.published_at)}</span>
-                        : <span className="text-dim-2" title="还没发布，这是制作时间">制作 {hhmm(i.created_at)}</span>}
+                        ? <span className="text-emerald-300">{hhmm(i.published_at)}</span>
+                        : <span className="text-dim-2">—</span>}
                     </td>
                     <td className="py-2 pr-3"><span className="rounded-md px-1.5 py-0.5 text-[11px]" style={{ background: ty.c + "22", color: ty.c }}>{ty.t}</span></td>
                     <td className="py-2 pr-3 text-dim">{plats.map((p: string) => PLATFORM_LABEL[p] ?? p).join(" / ") || "—"}</td>
