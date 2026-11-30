@@ -50,6 +50,9 @@ export default function CompanyPage() {
   const { data, error, loading } = useApi<CompanyData>("/api/company");
   const { data: rev } = useApi<{ items: any[] }>("/api/daily-reviews?days=60");
   const { data: fansData } = useApi<{ latest: any; history: any[]; sources: any[] }>("/api/fans");
+  const { data: costData } = useApi<{ items: any[] }>(
+    `/api/cost${activeDay ? `?from=${activeDay}&to=${activeDay}` : ""}`
+  );
   const [day, setDay] = useState<string | null>(null);
   const [curve, setCurve] = useState<string | null>(null);
 
@@ -85,7 +88,7 @@ export default function CompanyPage() {
           <Stat label="已发布" value={published} />
           <Stat label="播放" value={sum.views} />
           <Stat label="点赞 / 转发" value={`${sum.likes} / ${sum.shares}`} />
-          <Stat label="成本" value={`${sum.cost.toFixed(2)} 元`} />
+          <Stat label="成本" value={`${(costData?.items?.length ? costData.items.reduce((a: number, b: any) => a + (Number(b.amount_cny) || 0), 0) : sum.cost).toFixed(2)} 元`} />
           <Stat label="粉丝（目标1000）" value={fansData?.latest?.followers ?? "—"} />
         </div>
       </Card>
