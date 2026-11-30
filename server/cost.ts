@@ -19,15 +19,35 @@ export function listCost(from?: string, to?: string, limit = 1000) {
   });
 }
 
+/**
+ * 记一笔成本。
+ * input.upsert === true 时：同一天（day）+ 同一 item + source='estimate' 的那一行会被覆盖，
+ * 不再追加 —— LLM 用量一天里会一直涨，若只插不覆盖，当天成本会永远停在第一次统计的值。
+ * 默认仍是纯插入，避免影响其它调用方。
+ */
 export function addCost(input: any) {
   const now = new Date().toISOString();
   const ts = input.ts || now;
   const day = input.day || ts.slice(0, 10);
+  const category = input.category || "other";
+  const item = input.item || "";
+  const amount = Number(input.amount_cny || 0);
+  const detail = input.detail || null;
+  const source = input.source || "estimate";
   return q((db) => {
+    if (input.upsert === true) {
+      const hit = db.prepare(
+        `SELECT id FROM cost_ledger WHERE day=? AND item=? AND source=? ORDER BY id DESC LIMIT 1`
+      ).get(day, item, source) as any;
+      if (hit) {
+        db.prepare(`UPDATE cost_ledger SET ts=?, category=?, amount_cny=?, detail=? WHERE id=?`)
+          .run(ts, category, amount, detail, hit.id);
+        return db.prepare("SELECT * FROM cost_ledger WHERE id=?").get(hit.id) as any;
+      }
+    }
     db.prepare(`INSERT INTO cost_ledger (ts,day,category,item,amount_cny,detail,source,created_at)
                 VALUES (?,?,?,?,?,?,?,?)`).run(
-      ts, day, input.category || "other", input.item || "", Number(input.amount_cny || 0),
-      input.detail || null, input.source || "estimate", now);
+      ts, day, category, item, amount, detail, source, now);
     return db.prepare("SELECT * FROM cost_ledger ORDER BY id DESC LIMIT 1").get() as any;
   });
 }
