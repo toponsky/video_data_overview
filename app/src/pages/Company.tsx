@@ -82,6 +82,23 @@ export default function CompanyPage() {
 
   return (
     <div className="space-y-4">
+      <Card title="按天查看">
+        <div className="flex flex-wrap gap-2">
+          {days.map((d) => (
+            <button
+              key={d.day}
+              onClick={() => setDay(d.day)}
+              className={`rounded-lg border px-3 py-1.5 text-[12px] transition ${
+                d.day === activeDay ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
+              }`}
+            >
+              {d.day.slice(5)} <span className="text-dim-2">· {d.n} 条</span>
+            </button>
+          ))}
+          {!days.length && <span className="text-[12px] text-dim-2">还没有发布记录</span>}
+        </div>
+      </Card>
+
       <Card title="公司发布" extra={`共 ${data.totals.n} 条 · 累计 ${data.totals.views} 播放`}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
           <Stat label="当日条数" value={items.length} />
@@ -150,23 +167,6 @@ export default function CompanyPage() {
             </div>
           );
         })()}
-      </Card>
-
-      <Card title="按天查看">
-        <div className="flex flex-wrap gap-2">
-          {days.map((d) => (
-            <button
-              key={d.day}
-              onClick={() => setDay(d.day)}
-              className={`rounded-lg border px-3 py-1.5 text-[12px] transition ${
-                d.day === activeDay ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
-              }`}
-            >
-              {d.day.slice(5)} <span className="text-dim-2">· {d.n} 条</span>
-            </button>
-          ))}
-          {!days.length && <span className="text-[12px] text-dim-2">还没有发布记录</span>}
-        </div>
       </Card>
 
       <Card title={`${activeDay ?? "全部"} 明细`}>
