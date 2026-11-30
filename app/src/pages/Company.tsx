@@ -128,7 +128,7 @@ export default function CompanyPage() {
           const rows = costData?.items ?? [];
           const labels: Record<string, string> = {
             network: "网费", power: "电费", llm: "LLM（DeepSeek）",
-            volc: "火山 Seedance", collect: "数据采集", storage: "存储", other: "其他", daily: "其他",
+            volc: "火山 Seedance", tikhub: "TikHub（采集）", collect: "TikHub（采集）", storage: "存储", other: "其他", daily: "其他",
           };
           const by: Record<string, number> = {};
           for (const r of rows) {
