@@ -187,8 +187,7 @@ export default function Publish() {
                 d.day === selected ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
               }`}
             >
-              {d.day.slice(5)} <span className="text-dim-2">· {d.total} 次</span>
-              {videoCountByDay.get(d.day) ? <span className="text-dim-2"> / {videoCountByDay.get(d.day)} 视频</span> : null}
+              {d.day.slice(5)} <span className="text-dim-2">· {videoCountByDay.get(d.day) ?? 0} 视频</span>
               {d.bad > 0 && <span className="text-rose-300"> · {d.bad} 失败</span>}
             </button>
           ))}
@@ -222,7 +221,7 @@ export default function Publish() {
                       {p.label}
                     </span>
                     <span className="tabular-nums">
-                      {c.n} 次 · <span className="text-emerald-300">{c.ok} 成功</span>
+                      <span className="text-emerald-300">{c.ok} 成功</span>
                       {c.bad > 0 && <span className="text-rose-300"> / {c.bad} 失败</span>}
                       {c.pending > 0 && <span className="text-amber-300"> / {c.pending} 未完成</span>}
                       {c.retries > 0 && <span className="text-dim-2"> · 重试 {c.retries}</span>}
@@ -236,7 +235,7 @@ export default function Publish() {
 
       <Card
         title={`${selected} 发布明细`}
-        hint={`${dayRows.length} 个视频 · 本日平台记录 ${events.length} 条归并而来 · 每格为各平台发布结果`}
+        hint={`${dayRows.length} 个视频 · 每格显示该平台的发布结果与时间`}
       >
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-[12px]">
