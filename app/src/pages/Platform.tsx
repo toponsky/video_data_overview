@@ -15,7 +15,7 @@ export default function PlatformPage() {
   const { data, error, loading } = useApi<Platform>(`/api/platforms/${id}`);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "views", dir: -1 });
   const [filter, setFilter] = useState<Filter>("all");
-  const { inRange, label: rangeLabel, from: rangeFrom, to: rangeTo, mode, preset, setCustom, setMode } = useRange();
+  const { inRange, label: rangeLabel, from: rangeFrom, to: rangeTo, mode, preset, setCustom, setMode, setPreset } = useRange();
   const mqs = new URLSearchParams({ mode });
   if (rangeFrom) mqs.set("from", rangeFrom);
   if (rangeTo) mqs.set("to", rangeTo);
@@ -147,7 +147,7 @@ export default function PlatformPage() {
               return (
                 <button
                   key={d.day}
-                  onClick={() => { setCustom(d.day, d.day); setMode("delta"); }}
+                  onClick={() => { setCustom(d.day, d.day); setMode("publish"); }}
                   title={`${d.day}：累计播放 ${fmt(d.views)}${d.delta === null ? "" : ` · 当日新增 ${fmt(d.delta)}`}`}
                   className={`rounded-lg border px-3 py-1.5 text-[12px] tabular-nums transition ${
                     active ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
@@ -166,6 +166,19 @@ export default function PlatformPage() {
         ) : (
           <div className="text-[12px] text-dim-2">还没有每日快照（每天采集后才会有一条）</div>
         )}
+        {(() => {
+          const d = dayList.find((x) => dayActive(x.day));
+          if (!d) return null;
+          return (
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line/30 pt-2 text-[11.5px] text-dim">
+              <span className="text-dim-2">{d.day} 平台快照</span>
+              <span>累计播放 <b className="text-ink">{fmt(d.views)}</b></span>
+              <span>当日新增 <b className={d.delta && d.delta > 0 ? "text-emerald-300" : "text-ink"}>{d.delta === null ? "—" : `+${fmt(d.delta)}`}</b></span>
+              <span>视频数 <b className="text-ink">{fmt(d.videos)}</b></span>
+              <button onClick={() => setPreset("30d")} className="ml-auto text-sky-300 hover:underline">清除</button>
+            </div>
+          );
+        })()}
       </Card>
 
       <div className="flex flex-wrap items-end gap-3">
