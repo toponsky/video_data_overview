@@ -105,6 +105,17 @@ CREATE TABLE IF NOT EXISTS publish_events (
 );
 CREATE INDEX IF NOT EXISTS idx_pub_day ON publish_events(day, platform);
 
+-- 素材归档台账：源文件 → NAS 落地时间。
+-- 单独建表而不是往 publish_events 加列，因为 import-publish 每次都会 DELETE 整表重灌，
+-- 归档时间必须独立保存才不会被下次导入冲掉。
+CREATE TABLE IF NOT EXISTS video_archives (
+  source_file TEXT PRIMARY KEY,
+  archived_at TEXT,
+  nas_path    TEXT,
+  bytes       INTEGER,
+  updated_at  TEXT
+);
+
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 
 CREATE INDEX IF NOT EXISTS idx_videos_platform ON videos(platform_id);

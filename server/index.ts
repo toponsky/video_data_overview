@@ -372,7 +372,10 @@ app.get("/api/xhs-notes", (c) => {
 app.get("/api/publish", (c) => {
   const days = Math.min(Number(c.req.query("days") || 30), 180);
   const events = q((db) => db.prepare(
-    "SELECT * FROM publish_events ORDER BY started_at DESC LIMIT 5000"
+    `SELECT e.*, a.archived_at AS archived_at
+       FROM publish_events e
+       LEFT JOIN video_archives a ON a.source_file = e.source_file
+      ORDER BY e.started_at DESC LIMIT 5000`
   ).all() as VideoRow[]);
 
   // 重试 = 同平台同一天「失败之后又成功」的次数（文案会重写，标题对不上，不能按标题分组）

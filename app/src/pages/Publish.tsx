@@ -7,7 +7,7 @@ import { Chart, errorBarOption } from "../components/charts";
 interface PubEvent {
   id: string; platform: string; day: string; started_at: string | null; finished_at: string | null;
   title: string | null; status: "success" | "failed" | "pending"; error: string | null; url: string | null;
-  attempt: number; source_file: string | null;
+  attempt: number; source_file: string | null; archived_at?: string | null;
 }
 interface PubData {
   days: { day: string; total: number; ok: number; bad: number; platforms: Record<string, { n: number; ok: number; bad: number; pending: number; retries: number }> }[];
@@ -45,7 +45,7 @@ const thumbOf = (src: string | null) =>
 
 interface VideoRow {
   key: string; title: string; source: string | null; thumb: string | null;
-  firstDay: string; firstAt: string; url: string | null;
+  firstDay: string; firstAt: string; archivedAt: string | null; url: string | null;
   cells: Record<string, PubEvent | undefined>;
   hasChannels: boolean;
 }
@@ -90,6 +90,7 @@ export default function Publish() {
         thumb: thumbOf(first.source_file),
         firstDay: first.day,
         firstAt: first.started_at ?? "",
+        archivedAt: evs.find((e) => e.archived_at)?.archived_at ?? null,
         url: urls[0] ?? null,
         cells,
         hasChannels: evs.some((e) => e.platform === "channels"),
@@ -242,6 +243,8 @@ export default function Publish() {
             <thead className="text-[11px] text-dim-2">
               <tr className="border-b border-line/60">
                 <th className="py-2 pr-3">视频</th>
+                <th className="py-2 pr-3">归档时间</th>
+                <th className="py-2 pr-3">发布时间</th>
                 {COLUMNS.map((p) => (
                   <th key={p} className="py-2 pr-3">
                     <span className="inline-flex items-center gap-1.5">
@@ -270,13 +273,19 @@ export default function Publish() {
                           {r.url
                             ? <a className="hover:text-sky-300" href={r.url} target="_blank" rel="noreferrer">{r.title}</a>
                             : r.title}
-                          <span className="block text-[10.5px] text-dim-2">
-                            首发 {mdhm(r.firstAt)}
-                            {r.hasChannels && <span className="ml-2">· 另有视频号</span>}
-                          </span>
+                          {r.hasChannels && (
+                            <span className="block text-[10.5px] text-dim-2">另有视频号发布</span>
+                          )}
                         </span>
                       </span>
                     </td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-dim"
+                        title={r.archivedAt ? "素材已归档到 NAS" : "还没有归档到 NAS 的记录"}>
+                      {r.archivedAt
+                        ? <span className="text-emerald-300/90">{mdhm(r.archivedAt)}</span>
+                        : <span className="text-dim-2">待归档</span>}
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-dim">{mdhm(r.firstAt)}</td>
                     {COLUMNS.map((p) => {
                       const e = r.cells[p];
                       if (!e) return <td key={p} className="py-2 pr-3 text-dim-2">—</td>;
@@ -295,7 +304,7 @@ export default function Publish() {
               })}
               {!dayRows.length && (
                 <tr>
-                  <td colSpan={4} className="py-6 text-center text-dim-2">
+                  <td colSpan={6} className="py-6 text-center text-dim-2">
                     这一天没有新的视频首发{events.length ? `（有 ${events.length} 条平台记录，但所属视频首发在别的日子）` : ""}
                   </td>
                 </tr>
