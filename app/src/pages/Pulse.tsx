@@ -103,8 +103,26 @@ export default function PulsePage() {
     setSp(next);
   };
 
+  const activeDay = date || data.date;
+
   return (
     <div className="space-y-5">
+      <Card title="按天查看" hint={`共 ${data.dates.length} 天有热榜快照 · 当前 ${activeDay}`}>
+        <div className="flex flex-wrap gap-2">
+          {data.dates.map((d) => (
+            <button
+              key={d}
+              onClick={() => setDate(d)}
+              className={`rounded-lg border px-3 py-1.5 text-[12px] tabular-nums transition ${
+                d === activeDay ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
+              }`}
+            >
+              {d.slice(5)}
+            </button>
+          ))}
+        </div>
+      </Card>
+
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">平台热榜 · Top 5</h1>
@@ -115,18 +133,6 @@ export default function PulsePage() {
               ? ` · 本次调用 ${data.health.api_calls}/${data.health.budget} 次 API${data.health.cost_usd != null ? `（约 $${data.health.cost_usd.toFixed(2)}）` : ""}`
               : ""}
           </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-dim-2">日期</span>
-          <select
-            value={date || data.date}
-            onChange={(e) => setDate(e.target.value)}
-            className="rounded-lg border border-line bg-[#0b1220] px-2.5 py-1.5 text-[12px] text-ink outline-none"
-          >
-            {data.dates.map((d) => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
         </div>
       </div>
 
