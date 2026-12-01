@@ -55,7 +55,11 @@ WEEKLY_EVERY_DAYS = int(os.environ.get("PULSE_WEEKLY_DAYS", "7"))  # 距上次�
 FORCE_WEEKLY = os.environ.get("PULSE_FORCE_WEEKLY", "0") == "1"      # 运维口子：强制立刻跑一次周更
 RN_KEY = (os.environ.get("RN_KEY") or "").strip()
 RN_BUDGET = int(os.environ.get("PULSE_RN_BUDGET", "4"))         # rnote 调用硬上限（$0.02/次）
-RCALLS = {"n": 0}
+RCALLS = {"n": 0, "usd": 0.0}
+# 实测计价（rnote.dev）：蒲公英 $0.02/次、爬虫族 $0.01/次；5xx billed=false 不计费
+RN_PRICE = (("/api/v2/pgy", 0.02), ("/api/v2/crawler", 0.01), ("/api/v1/crawler", 0.01))
+COST_API = os.environ.get("VSI_COST_API", "http://192.168.178.132:8080/api/cost")
+RN_USD_CNY = float(os.environ.get("RNOTE_USD_CNY", "7.2"))
 
 TOKEN = os.environ["TIKHUB_TOKEN"].strip()
 if not TOKEN.lower().startswith("bearer "):
@@ -240,7 +244,10 @@ def rn_call(path, body):
             "Accept": "application/json", "User-Agent": UA})
         try:
             with urllib.request.urlopen(req, timeout=60, context=CTX) as r:
-                return json.loads(r.read().decode())
+                d = json.loads(r.read().decode())
+            if d.get("billed"):
+                RCALLS["usd"] += next((pr for pref, pr in RN_PRICE if path.startswith(pref)), 0.0)
+            return d
         except urllib.error.HTTPError as e:
             last = "HTTP %d" % e.code
             if e.code in (502, 503, 504):
@@ -251,6 +258,25 @@ def rn_call(path, body):
             last = str(e)
             time.sleep(3)
     return {"_error": last or "retry"}
+
+
+def log_rn_cost():
+    """把本次 rnote 消耗记进中台成本台账（category=rnote，measured，×7.2）。失败只告警。"""
+    usd = RCALLS["usd"]
+    if usd <= 0:
+        return
+    now = datetime.now(TZ)
+    body = {"ts": now.isoformat(), "day": now.date().isoformat(), "category": "rnote",
+            "item": f"rnote · {now.date().isoformat()} pulse 周更 {WEEKLY_KEYWORDS[0]}",
+            "amount_cny": round(usd * RN_USD_CNY, 3),
+            "detail": f"{RCALLS['n']} 次尝试，${usd:.2f} × {RN_USD_CNY:g}", "source": "measured"}
+    req = urllib.request.Request(COST_API, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req, timeout=6).read()
+        print("rnote 成本已记账 ¥%.2f" % (usd * RN_USD_CNY), flush=True)
+    except Exception as e:
+        print("⚠️ rnote 成本未记账：%s" % e, flush=True)
 
 
 def xhs_rnote(kw, pages=2):
@@ -671,6 +697,7 @@ def main():
                              ensure_ascii=False),))
     conn.commit()
     conn.close()
+    log_rn_cost()
     print("完成：%d 条写入 %s（API 调用 %d/%d 次）" % (total, DB, CALLS["n"], BUDGET), flush=True)
 
 
