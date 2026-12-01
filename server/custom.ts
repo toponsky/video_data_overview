@@ -6,7 +6,7 @@
 import { q } from "./db.ts";
 import { listChannelStats, getRetention } from "./videoStats.ts";
 import { listReviews, upsertReview } from "./reviews.ts";
-import { listCost, addCost } from "./cost.ts";
+import { listCost, addCost, voidCost } from "./cost.ts";
 
 export function registerCustom(app: any) {
   app.get("/api/channel-stats", (c: any) =>
@@ -18,8 +18,26 @@ export function registerCustom(app: any) {
   app.post("/api/daily-reviews", async (c: any) => c.json(upsertReview(await c.req.json())));
 
   app.get("/api/cost", (c: any) =>
-    c.json(listCost(c.req.query("from") || null, c.req.query("to") || null)));
-  app.post("/api/cost", async (c: any) => c.json(addCost(await c.req.json())));
+    c.json(listCost(
+      c.req.query("from") || null,
+      c.req.query("to") || null,
+      Number(c.req.query("limit") || 1000),
+      c.req.query("include_voided") === "true",
+    )));
+  app.post("/api/cost", async (c: any) => {
+    try {
+      return c.json(addCost(await c.req.json()));
+    } catch (e: any) {
+      return c.json({ error: String(e?.message || e) }, 400);
+    }
+  });
+  app.post("/api/cost/void", async (c: any) => {
+    try {
+      return c.json(voidCost(await c.req.json()));
+    } catch (e: any) {
+      return c.json({ error: String(e?.message || e) }, 400);
+    }
+  });
 
   // 粉丝：最新 + 历史 + 来源
   app.get("/api/fans", (c: any) =>

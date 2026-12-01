@@ -128,13 +128,14 @@ export default function CompanyPage() {
       <Card title="成本明细">
         {(() => {
           const labels: Record<string, string> = {
-            network: "网费", power: "电费", llm: "LLM（DeepSeek）",
+            power: "电费", llm: "LLM（DeepSeek）",
             volc: "火山 Seedance", tikhub: "TikHub（采集）", collect: "TikHub（采集）",
             storage: "存储", other: "其他", daily: "其他",
           };
           const agg = (rows: any[]) => {
             const by: Record<string, number> = {};
             for (const r of rows) {
+              if (r.category === "network") continue; // 网费已停记（2026-12-01）
               const k = labels[r.category] || r.category || "其他";
               by[k] = (by[k] || 0) + (Number(r.amount_cny) || 0);
             }
