@@ -52,6 +52,7 @@ LAST: dict = {"error": None}
 # 不伪造数据，等有数据源再接。
 WEEKLY_KEYWORDS = ["AI漫剧"]
 WEEKLY_EVERY_DAYS = int(os.environ.get("PULSE_WEEKLY_DAYS", "7"))  # 距上次周更满 N 天就跑
+FORCE_WEEKLY = os.environ.get("PULSE_FORCE_WEEKLY", "0") == "1"      # 运维口子：强制立刻跑一次周更
 RN_KEY = (os.environ.get("RN_KEY") or "").strip()
 RN_BUDGET = int(os.environ.get("PULSE_RN_BUDGET", "4"))         # rnote 调用硬上限（$0.02/次）
 RCALLS = {"n": 0}
@@ -330,6 +331,114 @@ def bilibili(kw):
     return out
 
 
+def _hg_num(text):
+    """把「8945万热度」「140.1万收藏」「9.6分」解析成数字。"""
+    if not text:
+        return 0
+    t = str(text)
+    mult = 1
+    if "亿" in t:
+        mult = 100000000
+    elif "万" in t:
+        mult = 10000
+    buf = ""
+    for ch in t:
+        if ch.isdigit() or ch == ".":
+            buf += ch
+        elif buf:
+            break
+    try:
+        return int(float(buf) * mult)
+    except Exception:
+        return 0
+
+
+def _hg_json(html, marker="_ROUTER_DATA"):
+    """红果网页把整页数据塞在 <script> 里的 `_ROUTER_DATA = {...}`。
+    这不是 JSON 接口，是服务端直出的 JS 对象字面量——所以不用签名、不用 App，纯 HTTP 就能拿。
+    """
+    i = html.find(marker)
+    if i < 0:
+        return None
+    j = html.find("{", i)
+    depth = 0
+    ins = False
+    esc = False
+    for k in range(j, len(html)):
+        c = html[k]
+        if ins:
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                ins = False
+            continue
+        if c == '"':
+            ins = True
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                try:
+                    return json.loads(html[j:k + 1])
+                except Exception:
+                    return None
+    return None
+
+
+def hongguo(rank_keys=("comic", "ai")):
+    """红果热播榜：comic=漫剧榜，ai=AI剧榜。零成本（公开网页），带热度/评分/收藏/点赞/分享/题材。"""
+    boards = {"comic": "rank/hot-comic-drama", "ai": "rank/hot-ai-drama"}
+    out, seen = [], set()
+    for key in rank_keys:
+        url = "https://hongguoduanju.com/" + boards[key]
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html"})
+            with urllib.request.urlopen(req, timeout=45, context=CTX) as r:
+                html = r.read().decode("utf-8", "replace")
+        except Exception as e:
+            LAST["error"] = "hongguo %s: %s" % (key, e)
+            continue
+        data = _hg_json(html)
+        lst = []
+        for v in ((data or {}).get("loaderData") or {}).values():
+            if isinstance(v, dict) and "content" in v:
+                lst = (v.get("content") or {}).get("rankList") or []
+                break
+        if not lst:
+            LAST["error"] = "hongguo %s: 没解析到 rankList" % key
+            continue
+        for it in lst:
+            sid = it.get("seriesId")
+            if sid in seen:
+                continue
+            seen.add(sid)
+            tags = it.get("tags") or []
+            out.append({
+                "platform": "hongguo", "video_id": sid,
+                "title": (it.get("title") or "").strip()[:120],
+                "author": (tags[1] if len(tags) > 1 else (tags[0] if tags else None)),
+                "fans": None,
+                "likes": _hg_num(it.get("likeText")),
+                "comments": 0,
+                "collects": _hg_num(it.get("favoriteText")),
+                "shares": _hg_num(it.get("shareText")),
+                # 红果不公开播放数，用「热度」当排序键（页面不展示 plays，排第几仍以红果自己的榜为准）
+                "plays": _hg_num(it.get("heatText")),
+                "duration_s": 0.0,
+                "url": "https://hongguoduanju.com" + (it.get("href") or ""),
+                "cover": it.get("cover"),
+                "published_at": None,
+                "board": "漫剧榜" if key == "comic" else "AI剧榜",
+                "score": it.get("scoreText"),
+                "tags": tags,
+            })
+        time.sleep(0.5)
+    return out
+
+
 def pick_weekly(rows, n=None):
     """周更格子按「播放/阅读」排，不套 MIN_FANS —— 漫剧爆款大量出自几百粉的小号。"""
     n = n or TOP_STORE
@@ -520,14 +629,14 @@ def main():
     # 也不会因为当天没跑成而整整漏掉一周（周二部署、按周一算就会白等 6 天）。
     _w = conn.execute("SELECT value FROM meta WHERE key='pulse_last_weekly'").fetchone()
     weekly = True
-    if _w and _w[0]:
+    if not FORCE_WEEKLY and _w and _w[0]:
         try:
             weekly = (now - datetime.fromisoformat(_w[0])).days >= WEEKLY_EVERY_DAYS
         except Exception:
             weekly = True
     print("周更格子：%s（上次 %s）" % ("跑" if weekly else "沿用上次", (_w[0] if _w else "无")), flush=True)
     for kw in WEEKLY_KEYWORDS:
-        for plat, fn in (("xhs", xhs_rnote), ("bilibili", bilibili)):
+        for plat, fn in (("xhs", xhs_rnote), ("bilibili", bilibili), ("hongguo", lambda _kw: hongguo())):
             if weekly:
                 LAST["error"] = None
                 rows = fn(kw)

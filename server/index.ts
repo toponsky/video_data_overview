@@ -469,6 +469,8 @@ const PULSE_PLATFORMS = [
   { id: "xhs", label: "小红书", color: "#ff2442" },
   // 2026-12-01：漫剧周更格子。B 站走 tikhub；红果无可用 API，暂不上榜。
   { id: "bilibili", label: "B站", color: "#00a1d6" },
+  // 红果：网页版服务端直出（_ROUTER_DATA），零成本抓，带热度/评分/收藏
+  { id: "hongguo", label: "红果", color: "#ff6a00" },
 ];
 
 const fmt = (n: number | null | undefined) =>
