@@ -46,6 +46,14 @@ const STATUS: Record<string, { t: string; cls: string }> = {
 const hhmm = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) : "—";
 
+// 制作耗时：秒 → 45 分 / 1 小时 31 分
+const fmtSpan = (s: number | null | undefined) => {
+  if (s == null || s <= 0) return "—";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} 分`;
+  return `${Math.floor(m / 60)} 小时 ${m % 60} 分`;
+};
+
 export default function CompanyPage() {
   const { data, error, loading } = useApi<CompanyData>("/api/company");
   const { data: rev } = useApi<{ items: any[] }>("/api/daily-reviews?days=60");
@@ -191,13 +199,13 @@ export default function CompanyPage() {
               <tr className="border-b border-line/60">
                 <th className="py-2 pr-3">题目</th>
                 <th className="py-2 pr-3">制作</th>
+                <th className="py-2 pr-3">制作生产</th>
                 <th className="py-2 pr-3">发布</th>
                 <th className="py-2 pr-3">类型</th>
                 <th className="py-2 pr-3">平台</th>
                 <th className="py-2 pr-3">状态</th>
                 <th className="py-2 pr-3">渠道</th>
                 <th className="py-2 pr-3">版本</th>
-                <th className="py-2 pr-3">制作平台</th>
                 <th className="py-2 pr-3">理由</th>
                 <th className="py-2 pr-3 text-right">播放</th>
                 <th className="py-2 pr-3 text-right">点赞</th>
@@ -242,7 +250,8 @@ export default function CompanyPage() {
                         </span>
                       </span>
                     </td>
-                    <td className="py-2 pr-3 text-dim" title="制作时间">{hhmm(i.created_at)}</td>
+                    <td className="py-2 pr-3 text-dim" title="制作开始时间">{hhmm(i.prod_started_at || i.created_at)}</td>
+                    <td className="py-2 pr-3 text-dim" title="从制作开始到成片的耗时">{fmtSpan(i.prod_span_s)}</td>
                     <td className="py-2 pr-3" title="发布时间">
                       {i.published_at
                         ? <span className="text-emerald-300">{hhmm(i.published_at)}</span>
@@ -272,11 +281,6 @@ export default function CompanyPage() {
                           </span>
                         );
                       })()}
-                    </td>
-                    <td className="py-2 pr-3 text-[11px]">
-                      {i.made_by === "volc" ? <span className="text-amber-300">火山</span>
-                        : i.made_by === "local" ? <span className="text-sky-300">本地</span>
-                        : <span className="text-dim-2">—</span>}
                     </td>
                     <td className="py-2 pr-3 text-[11px]">
                       {i.selection_json

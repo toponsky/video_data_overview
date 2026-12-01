@@ -31,7 +31,7 @@ if changed:
 # 否则 upload_assets.py 会按旧路径把上一版重新覆盖回 /videos/<id>。
 want=('const allowed = ["status","published_at","views","likes","shares","comments","note","platforms",'
       '"cost","cover","url","video_path","video_id","completion_rate","avg_view_s","recommends","follows",'
-      '"publish_method","variant","versions_json","selection_json","made_by"];')
+      '"publish_method","variant","versions_json","selection_json","made_by","prod_started_at","prod_span_s"];')
 cs=open(CMP,encoding="utf-8").read()
 cs2=re.sub(r'const allowed = \[[^\]]*\];', want, cs)
 if cs2!=cs:
