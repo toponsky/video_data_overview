@@ -27,8 +27,10 @@ if changed:
     open(IDX,"w",encoding="utf-8").write(s)
     print("patched index.ts")
 
+# 2026-12-01：加 video_path —— 条目换版后要能指到新成片，
+# 否则 upload_assets.py 会按旧路径把上一版重新覆盖回 /videos/<id>。
 want=('const allowed = ["status","published_at","views","likes","shares","comments","note","platforms",'
-      '"cost","cover","url","video_id","completion_rate","avg_view_s","recommends","follows",'
+      '"cost","cover","url","video_path","video_id","completion_rate","avg_view_s","recommends","follows",'
       '"publish_method","variant","versions_json","selection_json"];')
 cs=open(CMP,encoding="utf-8").read()
 cs2=re.sub(r'const allowed = \[[^\]]*\];', want, cs)
