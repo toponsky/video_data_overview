@@ -10,6 +10,7 @@ export type CompanyRow = {
   platforms: string | null; status: string; published_at: string | null;
   views: number; likes: number; shares: number; comments: number;
   video_path: string | null; note: string | null;
+  made_by: string | null;   // 制作平台：local | volc
   created_at: string; updated_at: string;
 };
 
@@ -31,11 +32,14 @@ export function initCompany() {
         comments     INTEGER DEFAULT 0,
         video_path   TEXT,
         note         TEXT,
+        made_by      TEXT,
         created_at   TEXT NOT NULL,
         updated_at   TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_company_day ON company_videos(day, created_at DESC);
     `);
+    // 老库补列（幂等）：制作平台 local | volc
+    try { db.exec("ALTER TABLE company_videos ADD COLUMN made_by TEXT"); } catch { /* 已存在 */ }
     return null;
   });
 }
@@ -82,7 +86,7 @@ export function upsertCompany(input: any) {
 export function patchCompany(slug: string, fields: any) {
   initCompany();
   const now = new Date().toISOString();
-  const allowed = ["status","published_at","views","likes","shares","comments","note","platforms","cost","cover","url","video_path","video_id","completion_rate","avg_view_s","recommends","follows","publish_method","variant","versions_json","selection_json"];
+  const allowed = ["status","published_at","views","likes","shares","comments","note","platforms","cost","cover","url","video_path","video_id","completion_rate","avg_view_s","recommends","follows","publish_method","variant","versions_json","selection_json","made_by"];
   return q((db) => {
     const sets: string[] = []; const args: any[] = [];
     for (const k of allowed) {

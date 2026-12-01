@@ -197,6 +197,7 @@ export default function CompanyPage() {
                 <th className="py-2 pr-3">状态</th>
                 <th className="py-2 pr-3">渠道</th>
                 <th className="py-2 pr-3">版本</th>
+                <th className="py-2 pr-3">制作平台</th>
                 <th className="py-2 pr-3">理由</th>
                 <th className="py-2 pr-3 text-right">播放</th>
                 <th className="py-2 pr-3 text-right">点赞</th>
@@ -273,6 +274,11 @@ export default function CompanyPage() {
                       })()}
                     </td>
                     <td className="py-2 pr-3 text-[11px]">
+                      {i.made_by === "volc" ? <span className="text-amber-300">火山</span>
+                        : i.made_by === "local" ? <span className="text-sky-300">本地</span>
+                        : <span className="text-dim-2">—</span>}
+                    </td>
+                    <td className="py-2 pr-3 text-[11px]">
                       {i.selection_json
                         ? <button className="text-sky-300" onClick={() => { let r: any = null; try { r = JSON.parse(i.selection_json!); } catch {} setReasonFor(r ? { ...r, title: i.title, slug: i.slug } : null); }}>看理由</button>
                         : <span className="text-dim-2">—</span>}
@@ -294,10 +300,10 @@ export default function CompanyPage() {
                 );
               })}
               {!items.length && (
-                <tr><td colSpan={16} className="py-6 text-center text-dim-2">这一天还没有视频</td></tr>
+                <tr><td colSpan={17} className="py-6 text-center text-dim-2">这一天还没有视频</td></tr>
               )}
               {curve && (
-                <tr><td colSpan={16}><Curve id={curve} /></td></tr>
+                <tr><td colSpan={17}><Curve id={curve} /></td></tr>
               )}
             </tbody>
           </table>
