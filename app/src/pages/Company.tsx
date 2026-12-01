@@ -280,7 +280,7 @@ export default function CompanyPage() {
                     </td>
                     <td className="py-2 pr-3 text-[11px]">
                       {i.selection_json
-                        ? <button className="text-sky-300" onClick={() => { let r: any = null; try { r = JSON.parse(i.selection_json!); } catch {} setReasonFor(r ? { ...r, title: i.title, slug: i.slug } : null); }}>看理由</button>
+                        ? <button className="text-sky-300" onClick={() => { let r: any = null; try { r = JSON.parse(i.selection_json!); } catch {} setReasonFor(r ? { ...r, title: i.title, slug: i.slug, made_by: i.made_by } : null); }}>看理由</button>
                         : <span className="text-dim-2">—</span>}
                     </td>
                     <td className="py-2 pr-3 text-right">{i.views || 0}</td>
@@ -345,6 +345,7 @@ export default function CompanyPage() {
               <thead className="text-[11px] text-dim-2">
                 <tr>
                   <th className="py-1 text-left font-normal">版本</th>
+                  <th className="py-1 text-left font-normal">制作平台</th>
                   <th className="py-1 text-right font-normal">动作</th>
                   <th className="py-1 text-right font-normal">合理性</th>
                   <th className="py-1 text-right font-normal">时长</th>
@@ -356,6 +357,17 @@ export default function CompanyPage() {
                 {(reasonFor.versions || []).map((v: any) => (
                   <tr key={v.label} className={v.label === reasonFor.chosen ? "text-sky-200" : ""}>
                     <td className="py-1">{v.label}{v.label === reasonFor.chosen ? " ✓" : ""}</td>
+                    <td className="py-1">{(() => {
+                      const lb = String(v.label || "");
+                      if (/volc/i.test(lb)) return <span className="text-amber-300">火山</span>;
+                      if (/local/i.test(lb)) return <span className="text-sky-300">本地</span>;
+                      if (v.made_by === "volc") return <span className="text-amber-300">火山</span>;
+                      if (v.made_by === "local") return <span className="text-sky-300">本地</span>;
+                      if (/^v\d/.test(lb)) return <span className="text-sky-300">本地</span>;   // 候选版来自本地 H3
+                      if (reasonFor.made_by === "volc") return <span className="text-amber-300">火山</span>;
+                      if (reasonFor.made_by === "local") return <span className="text-sky-300">本地</span>;
+                      return <span className="text-dim-2">—</span>;
+                    })()}</td>
                     <td className="py-1 text-right">{v.scores?.motion ?? "—"}</td>
                     <td className="py-1 text-right">{v.scores?.logic ?? "—"}</td>
                     <td className="py-1 text-right">{v.scores?.dur ?? "—"}s</td>
