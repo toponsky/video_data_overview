@@ -47,6 +47,15 @@ else:
 
 LAST: dict = {"error": None}
 
+# ---- 周更格子（2026-12-01 新增）----
+# 漫剧线只发小红书，所以这格只做小红书 + B 站；红果没有可用 API（tikhub 1086 个端点里没有），
+# 不伪造数据，等有数据源再接。
+WEEKLY_KEYWORDS = ["AI漫剧"]
+WEEKLY_EVERY_DAYS = int(os.environ.get("PULSE_WEEKLY_DAYS", "7"))  # 距上次周更满 N 天就跑
+RN_KEY = (os.environ.get("RN_KEY") or "").strip()
+RN_BUDGET = int(os.environ.get("PULSE_RN_BUDGET", "4"))         # rnote 调用硬上限（$0.02/次）
+RCALLS = {"n": 0}
+
 TOKEN = os.environ["TIKHUB_TOKEN"].strip()
 if not TOKEN.lower().startswith("bearer "):
     TOKEN = "Bearer " + TOKEN
@@ -213,6 +222,180 @@ def _num(v):
         return 0.0
 
 
+def rn_call(path, body):
+    """rnote.dev 蒲公英接口。5xx 不计费，退避重试；单独记预算，不占 tikhub 的额度。"""
+    if not RN_KEY:
+        LAST["error"] = "no RN_KEY"
+        return {"_error": "no RN_KEY"}
+    if RCALLS["n"] >= RN_BUDGET:
+        LAST["error"] = "rn budget exhausted"
+        return {"_error": "rn budget exhausted"}
+    data = json.dumps(body).encode()
+    last = None
+    for i in range(5):
+        RCALLS["n"] += 1
+        req = urllib.request.Request("https://rnote.dev" + path, data=data, method="POST", headers={
+            "X-API-Key": RN_KEY, "Content-Type": "application/json",
+            "Accept": "application/json", "User-Agent": UA})
+        try:
+            with urllib.request.urlopen(req, timeout=60, context=CTX) as r:
+                return json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            last = "HTTP %d" % e.code
+            if e.code in (502, 503, 504):
+                time.sleep(4 + i)
+                continue
+            return {"_error": last}
+        except Exception as e:
+            last = str(e)
+            time.sleep(3)
+    return {"_error": last or "retry"}
+
+
+def xhs_rnote(kw, pages=2):
+    """小红书漫剧：走蒲公英内容广场，**带 readNum 真实阅读数**（tikhub 那路只有赞藏）。"""
+    out = []
+    for page in range(1, pages + 1):
+        d = rn_call("/api/v2/pgy/content/square",
+                    {"biz_type": 1, "page_num": page, "page_size": 34,
+                     "search_word": kw, "date_range": 7})
+        if d.get("_error"):
+            LAST["error"] = d["_error"]
+            break
+        nl = (((d.get("data") or {}).get("data") or {}).get("noteList")) or []
+        if not nl:
+            break
+        for it in nl:
+            n, u = it.get("noteInfo") or {}, it.get("userInfo") or {}
+            # 小红书这格的噪声几乎全是短广告/切片（剪刘海 15s、美瞳 25s、花絮 11s）。
+            # 漫剧本身是 3–5 分钟的长内容，用「≥40 秒」一刀切，比 isAdNote 可靠
+            # （实测真爆款「在大宋开自助餐」isAdNote=1，广告反而是 0）。
+            if float(n.get("videoDuration") or 0) < 40:
+                continue
+            out.append({
+                "platform": "xhs", "video_id": n.get("noteId"),
+                "title": (n.get("title") or "").strip()[:120],
+                "author": u.get("nickName"),
+                "fans": int(u.get("fansNum") or 0) or None,
+                "likes": int(n.get("likeNum") or 0),
+                "comments": int(n.get("cmtNum") or 0),
+                "collects": int(n.get("favNum") or 0),
+                "shares": 0,
+                "plays": int(n.get("readNum") or 0),
+                "duration_s": float(n.get("videoDuration") or 0),
+                "url": n.get("noteLink"),
+                "cover": None,
+                "published_at": n.get("notePublishTime"),
+            })
+        time.sleep(0.5)
+    return out
+
+
+def _bili_sec(t):
+    try:
+        sec = 0
+        for p in str(t).split(":"):
+            sec = sec * 60 + int(p)
+        return float(sec)
+    except Exception:
+        return 0.0
+
+
+def bilibili(kw):
+    """B 站漫剧：tikhub 综合搜索按播放排序。B 站主流是「一口气看完」合集，时长会很长。"""
+    out = []
+    d = call("GET", "/api/v1/bilibili/web/fetch_general_search",
+             params={"keyword": kw, "order": "1", "page": 1, "page_size": 20})
+    if d.get("_error"):
+        LAST["error"] = d["_error"]
+        return out
+    res = (((d.get("data") or {}).get("data") or {}).get("result")) or []
+    for v in res:
+        if v.get("type") != "video":
+            continue
+        out.append({
+            "platform": "bilibili", "video_id": v.get("bvid"),
+            "title": (v.get("title") or "").strip()[:120],
+            "author": v.get("author"), "fans": None,
+            "likes": int(v.get("like") or 0),
+            "comments": int(v.get("review") or 0),
+            "collects": int(v.get("favorites") or 0),
+            "shares": 0, "plays": int(v.get("play") or 0),
+            "duration_s": _bili_sec(v.get("duration")),
+            "url": "https://www.bilibili.com/video/" + str(v.get("bvid")),
+            "cover": v.get("pic"),
+            "published_at": (datetime.fromtimestamp(v["pubdate"], TZ).isoformat()
+                             if v.get("pubdate") else None),
+        })
+    return out
+
+
+def pick_weekly(rows, n=None):
+    """周更格子按「播放/阅读」排，不套 MIN_FANS —— 漫剧爆款大量出自几百粉的小号。"""
+    n = n or TOP_STORE
+    rows = [r for r in rows if "_error" not in r and (r.get("plays") or r.get("likes"))]
+    rows.sort(key=lambda r: -(r.get("plays") or 0))
+    picked, per_author, seen = [], {}, set()
+    for r in rows:
+        if r["video_id"] in seen:
+            continue
+        a = r.get("author") or ""
+        if per_author.get(a, 0) >= MAX_PER_AUTHOR:
+            continue
+        per_author[a] = per_author.get(a, 0) + 1
+        seen.add(r["video_id"])
+        picked.append(r)
+        if len(picked) >= n:
+            break
+    for r in picked:
+        f = r.get("fans") or 0
+        r["like_fan_ratio"] = round(r["likes"] / f, 2) if f and r["likes"] else None
+    return picked
+
+
+def write_cell(conn, day, scanned_at, kw, plat, picked):
+    conn.execute("DELETE FROM pulse_items WHERE snapshot_date=? AND keyword=? AND platform=?",
+                 (day, kw, plat))
+    for i, r in enumerate(picked, 1):
+        conn.execute(
+            """INSERT OR REPLACE INTO pulse_items
+               (snapshot_date, scanned_at, keyword, platform, rank, video_id, title, author,
+                fans, likes, comments, collects, shares, plays, duration_s, like_fan_ratio,
+                url, cover, published_at, raw)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (day, scanned_at, kw, plat, i, r["video_id"], r["title"], r["author"],
+             r["fans"], r["likes"], r["comments"], r["collects"], r["shares"], r["plays"],
+             r["duration_s"], r["like_fan_ratio"], r["url"], r.get("cover"),
+             r.get("published_at"), json.dumps({k: v for k, v in r.items() if not k.startswith("_")},
+                                               ensure_ascii=False)))
+    conn.commit()
+    return len(picked)
+
+
+def carry_forward(conn, day, kw, plat):
+    """非周更日：把最近一次的格子原样搬到今天，让看板一周内都能看到。零 API 成本。"""
+    row = conn.execute(
+        "SELECT MAX(snapshot_date) d FROM pulse_items WHERE keyword=? AND platform=? AND snapshot_date<?",
+        (kw, plat, day)).fetchone()
+    if not row or not row[0]:
+        return 0
+    src = row[0]
+    conn.execute("DELETE FROM pulse_items WHERE snapshot_date=? AND keyword=? AND platform=?",
+                 (day, kw, plat))
+    conn.execute(
+        """INSERT INTO pulse_items
+           (snapshot_date, scanned_at, keyword, platform, rank, video_id, title, author,
+            fans, likes, comments, collects, shares, plays, duration_s, like_fan_ratio,
+            url, cover, published_at, raw)
+           SELECT ?, scanned_at, keyword, platform, rank, video_id, title, author,
+                  fans, likes, comments, collects, shares, plays, duration_s, like_fan_ratio,
+                  url, cover, published_at, raw
+           FROM pulse_items WHERE snapshot_date=? AND keyword=? AND platform=?""",
+        (day, src, kw, plat))
+    conn.commit()
+    return 1
+
+
 def xhs_fans(user_ids, conn=None, today=None):
     """补粉丝数：先查本地缓存（7 天有效），只对没缓存的调接口"""
     out = {}
@@ -284,7 +467,8 @@ def main():
     total = 0
     report = []
     for kw, kw_en in KEYWORDS:
-        for plat, fn, k in (("douyin", douyin, kw), ("tiktok", tiktok, kw_en), ("xhs", xhs, kw)):
+        # 2026-12-01：小红书从 tikhub 摘掉（长期 400/503，白烧调用），改到周更走 rnote
+        for plat, fn, k in (("douyin", douyin, kw), ("tiktok", tiktok, kw_en)):
             LAST["error"] = None
             rows = fn(k)
             if len(rows) == 0:                      # 只有彻底空结果才重试，避免多花调用
@@ -330,13 +514,51 @@ def main():
                                                        ensure_ascii=False)))
                 total += 1
             conn.commit()
+
+    # ---- 周更格子：漫剧（小红书走 rnote 带阅读数 / B 站走 tikhub）----
+    # 不绑星期几：按「距上次周更是否满 N 天」判断。好处是首次部署立刻填充，
+    # 也不会因为当天没跑成而整整漏掉一周（周二部署、按周一算就会白等 6 天）。
+    _w = conn.execute("SELECT value FROM meta WHERE key='pulse_last_weekly'").fetchone()
+    weekly = True
+    if _w and _w[0]:
+        try:
+            weekly = (now - datetime.fromisoformat(_w[0])).days >= WEEKLY_EVERY_DAYS
+        except Exception:
+            weekly = True
+    print("周更格子：%s（上次 %s）" % ("跑" if weekly else "沿用上次", (_w[0] if _w else "无")), flush=True)
+    for kw in WEEKLY_KEYWORDS:
+        for plat, fn in (("xhs", xhs_rnote), ("bilibili", bilibili)):
+            if weekly:
+                LAST["error"] = None
+                rows = fn(kw)
+                err = LAST["error"]
+                picked = pick_weekly([r for r in rows if "_error" not in r])
+                report.append({"keyword": kw, "platform": plat, "fetched": len(rows),
+                               "picked": len(picked),
+                               "error": err if picked == 0 else None,
+                               "warn": err if picked else None})
+                print("  %-6s %-8s 抓 %3d，入榜 %2d%s" % (kw, plat, len(rows), len(picked),
+                                                          ("（%s）" % err) if err else ""), flush=True)
+                if picked:
+                    total += write_cell(conn, day, scanned_at, kw, plat, picked)
+            else:
+                n = carry_forward(conn, day, kw, plat)
+                report.append({"keyword": kw, "platform": plat, "fetched": 0, "picked": n,
+                               "error": None, "warn": None if n else "无历史数据可沿用"})
+                print("  %-6s %-8s 沿用上次 %d 条" % (kw, plat, n), flush=True)
+
+    if weekly and any(c["keyword"] in WEEKLY_KEYWORDS and c["picked"] for c in report):
+        conn.execute("INSERT INTO meta(key,value) VALUES('pulse_last_weekly',?) "
+                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (scanned_at,))
     conn.execute("INSERT INTO meta(key,value) VALUES('pulse_last_scan',?) "
                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (scanned_at,))
     conn.execute("INSERT INTO meta(key,value) VALUES('pulse_last_report',?) "
                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                  (json.dumps({"date": day, "scanned_at": scanned_at, "cells": report,
                               "failed": [c for c in report if c["error"] or c["picked"] == 0],
-                              "api_calls": CALLS["n"], "budget": BUDGET},
+                              "api_calls": CALLS["n"], "budget": BUDGET,
+                               "rn_calls": RCALLS["n"], "rn_budget": RN_BUDGET,
+                               "weekly": weekly},
                              ensure_ascii=False),))
     conn.commit()
     conn.close()

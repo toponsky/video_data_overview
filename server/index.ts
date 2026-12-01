@@ -467,6 +467,8 @@ const PULSE_PLATFORMS = [
   { id: "douyin", label: "抖音", color: "#fe2c55" },
   { id: "tiktok", label: "TikTok", color: "#25f4ee" },
   { id: "xhs", label: "小红书", color: "#ff2442" },
+  // 2026-12-01：漫剧周更格子。B 站走 tikhub；红果无可用 API，暂不上榜。
+  { id: "bilibili", label: "B站", color: "#00a1d6" },
 ];
 
 const fmt = (n: number | null | undefined) =>
