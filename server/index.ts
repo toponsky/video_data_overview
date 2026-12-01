@@ -706,7 +706,9 @@ app.get("/api/pulse", (c) => {
 
   const payload = keywords.map((kw) => ({
     keyword: kw,
-    platforms: slugs.map((pid) => {
+    // 只给「这个关键词真有数据的平台」出列。否则一旦某个平台只覆盖了部分关键词
+    // （2026-12-01 起小红书/B站只跑「AI漫剧」），其余关键词会多出成片空白卡片。
+    platforms: slugs.filter((pid) => rows.some((r) => r.keyword === kw && r.platform === pid)).map((pid) => {
       const meta = PULSE_PLATFORMS.find((p) => p.id === pid) || { id: pid, label: pid, color: "#64748b" };
       const items = rows.filter((r) => r.keyword === kw && r.platform === pid)
         .sort((a, b) => (a.rank || 99) - (b.rank || 99))
