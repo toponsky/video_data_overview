@@ -304,10 +304,10 @@ export default function CompanyPage() {
                 );
               })}
               {!items.length && (
-                <tr><td colSpan={17} className="py-6 text-center text-dim-2">这一天还没有视频</td></tr>
+                <tr><td colSpan={18} className="py-6 text-center text-dim-2">这一天还没有视频</td></tr>
               )}
               {curve && (
-                <tr><td colSpan={17}><Curve id={curve} /></td></tr>
+                <tr><td colSpan={18}><Curve id={curve} /></td></tr>
               )}
             </tbody>
           </table>
