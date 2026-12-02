@@ -58,6 +58,7 @@ export default function CompanyPage() {
   const { data, error, loading } = useApi<CompanyData>("/api/company");
   const { data: rev } = useApi<{ items: any[] }>("/api/daily-reviews?days=60");
   const { data: fansData } = useApi<{ latest: any; history: any[]; sources: any[] }>("/api/fans");
+  const { data: balData } = useApi<{ checked_at: string | null; items: any[] }>("/api/balances");
   const [day, setDay] = useState<string | null>(null);
   const [curve, setCurve] = useState<string | null>(null);
   const [reasonFor, setReasonFor] = useState<any | null>(null);
@@ -109,6 +110,50 @@ export default function CompanyPage() {
         </div>
       </Card>
 
+      <Card title="平台余额" extra={balData?.checked_at ? `检查于 ${String(balData.checked_at).slice(5, 16).replace("T", " ")}` : undefined}>
+        {(() => {
+          const LABEL: Record<string, string> = {
+            rnote: "Rnote", deepseek: "DeepSeek", volc: "火山方舟", runninghub: "RunningHub", tikhub: "TikHub",
+          };
+          const SYM: Record<string, string> = { USD: "$", CNY: "¥", EUR: "€" };
+          const ST: Record<string, { t: string; c: string }> = {
+            ok: { t: "正常", c: "text-emerald-300" },
+            no_credit: { t: "欠费", c: "text-rose-300" },
+            bad_key: { t: "key 失效", c: "text-rose-300" },
+            no_key: { t: "无 key", c: "text-amber-300" },
+            error: { t: "检查失败", c: "text-amber-300" },
+          };
+          const items = balData?.items ?? [];
+          if (!items.length) return <div className="text-[12px] text-dim-2">还没有余额快照（看门狗每天 09:05 推一次）</div>;
+          return (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {items.map((b: any) => {
+                const st = ST[b.state] || { t: b.state || "—", c: "text-dim-2" };
+                const sym = SYM[b.currency] || "";
+                const hasNum = b.balance != null;
+                return (
+                  <div key={b.service} className="rounded-lg border border-line/60 bg-white/[0.02] px-3 py-2">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-[11px] text-dim-2">{LABEL[b.service] || b.service}</span>
+                      <span className={`text-[10px] ${st.c}`}>{st.t}</span>
+                    </div>
+                    <div className="mt-1 text-lg font-semibold tabular-nums">
+                      {hasNum ? `${sym}${Number(b.balance).toFixed(2)}` : "—"}
+                    </div>
+                    <div className="text-[10px] text-dim-2">
+                      {b.spend_today == null ? "今日消耗待首次快照"
+                        : b.topup ? "今日有充值，消耗未计"
+                        : b.spend_today > 0 ? `今日 −${sym}${Number(b.spend_today).toFixed(2)}`
+                        : "今日无消耗"}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
+      </Card>
+
       {fansData?.latest && (
         <Card title="粉丝进度（目标 1000）">
           <div className="flex items-end gap-4">
@@ -138,7 +183,7 @@ export default function CompanyPage() {
           const labels: Record<string, string> = {
             power: "电费", llm: "LLM（DeepSeek）",
             volc: "火山 Seedance", tikhub: "TikHub（采集）", collect: "TikHub（采集）",
-            rnote: "Rnote API（小红书）",
+            rnote: "Rnote API（小红书）", deepseek: "DeepSeek（实测）", runninghub: "RunningHub（实测）",
             storage: "存储", other: "其他", daily: "其他",
           };
           const agg = (rows: any[]) => {

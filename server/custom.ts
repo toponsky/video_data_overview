@@ -7,6 +7,7 @@ import { q } from "./db.ts";
 import { listChannelStats, getRetention } from "./videoStats.ts";
 import { listReviews, upsertReview } from "./reviews.ts";
 import { listCost, addCost, voidCost } from "./cost.ts";
+import { listBalances, recordBalances } from "./balances.ts";
 
 export function registerCustom(app: any) {
   app.get("/api/channel-stats", (c: any) =>
@@ -34,6 +35,17 @@ export function registerCustom(app: any) {
   app.post("/api/cost/void", async (c: any) => {
     try {
       return c.json(voidCost(await c.req.json()));
+    } catch (e: any) {
+      return c.json({ error: String(e?.message || e) }, 400);
+    }
+  });
+
+  // API 平台余额：看门狗每天推一次，页面「平台余额」卡读这里
+  app.get("/api/balances", (c: any) =>
+    c.json(listBalances(Number(c.req.query("days") || 10))));
+  app.post("/api/balances", async (c: any) => {
+    try {
+      return c.json(recordBalances(await c.req.json()));
     } catch (e: any) {
       return c.json({ error: String(e?.message || e) }, 400);
     }
