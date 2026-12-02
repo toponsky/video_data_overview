@@ -76,12 +76,10 @@ export function listBalances(days = 10) {
       const before = list.find((r) => r.day < today) || null;
       let spend: number | null = null;
       let topup = false;
-      if (before && before.balance != null && todayFirst.balance != null) {
-        const delta = Number(before.balance) - Number(todayFirst.balance);
-        // todayFirst 和 latest 之间的差也要算：同一天内多次快照
-        const intraday = todayFirst.id !== latest.id && todayFirst.balance != null && latest.balance != null
-          ? Number(todayFirst.balance) - Number(latest.balance) : 0;
-        const total = delta + intraday;
+      // 基准 = 上一个有余额的快照（优先昨天的最后一条，没有就用今天最早的一条）
+      const base = before?.balance != null ? Number(before.balance) : Number(todayFirst.balance);
+      if (latest.balance != null) {
+        const total = base - Number(latest.balance);
         if (total < 0) { topup = true; spend = 0; }
         else spend = +total.toFixed(4);
       }
