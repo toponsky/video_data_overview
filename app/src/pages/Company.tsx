@@ -93,7 +93,18 @@ export default function CompanyPage() {
 
   return (
     <div className="space-y-4">
-      <Card title="按天查看">
+      <Card
+        title="按天查看"
+        right={activeDay ? (
+          <a
+            href={`/videos/stories/${activeDay}/`}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-dim transition hover:text-ink"
+            title="当天全部生产物：剧本 / 分镜 / 提示词 / 静帧 / 逐镜片段 / 成片"
+          >📁 {activeDay} 成片页</a>
+        ) : null}
+      >
         <div className="flex flex-wrap gap-2">
           {days.map((d) => (
             <button

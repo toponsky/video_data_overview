@@ -177,14 +177,6 @@ export default function Publish() {
         title="按天查看"
         hint="日期是「视频首次发布」的日期；一个视频只出现一次"
         right={
-          <div className="flex items-center gap-2">
-            <a
-              href={`/videos/stories/${selected}/`}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-dim transition hover:text-ink"
-              title="当天所有生产物：剧本/分镜/提示词/静帧/逐镜片段/成片"
-            >📁 当日成片页</a>
           <div className="flex overflow-hidden rounded-lg border border-line bg-[#0a1119]">
             <button
               disabled={!prevDay}
@@ -196,7 +188,6 @@ export default function Publish() {
               onClick={() => nextDay && setDate(nextDay)}
               className="border-l border-line px-2.5 py-1.5 text-[11px] text-dim transition hover:text-ink disabled:opacity-30"
             >下一天</button>
-          </div>
           </div>
         }
       >
