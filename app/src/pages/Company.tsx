@@ -113,7 +113,7 @@ export default function CompanyPage() {
       <Card title="平台余额" extra={balData?.checked_at ? `检查于 ${String(balData.checked_at).slice(5, 16).replace("T", " ")}` : undefined}>
         {(() => {
           const LABEL: Record<string, string> = {
-            rnote: "Rnote", deepseek: "DeepSeek", volc: "火山方舟", runninghub: "RunningHub", tikhub: "TikHub",
+            rnote: "Rnote", deepseek: "DeepSeek", volc: "火山方舟", runninghub: "RunningHub", runninghub_cn: "RunningHub CN", tikhub: "TikHub",
           };
           const SYM: Record<string, string> = { USD: "$", CNY: "¥", EUR: "€" };
           const ST: Record<string, { t: string; c: string }> = {
@@ -183,7 +183,7 @@ export default function CompanyPage() {
           const labels: Record<string, string> = {
             power: "电费", llm: "LLM（DeepSeek）",
             volc: "火山 Seedance", tikhub: "TikHub（采集）", collect: "TikHub（采集）",
-            rnote: "Rnote API（小红书）", deepseek: "DeepSeek（实测）", runninghub: "RunningHub（实测）",
+            rnote: "Rnote API（小红书）", deepseek: "DeepSeek（实测）", runninghub: "RunningHub（实测）", runninghub_cn: "RunningHub CN（实测）",
             storage: "存储", other: "其他", daily: "其他",
           };
           const agg = (rows: any[]) => {

@@ -89,7 +89,7 @@ export function listBalances(days = 10) {
         checked_at: latest.ts, prev_balance: before?.balance ?? null, spend_today: spend, topup,
       };
     });
-    const order = ["rnote", "deepseek", "volc", "runninghub", "tikhub"];
+    const order = ["rnote", "deepseek", "volc", "runninghub", "runninghub_cn", "tikhub"];
     items.sort((a, b) => order.indexOf(a.service) - order.indexOf(b.service));
     return { checked_at: items[0]?.checked_at ?? null, items };
   });
