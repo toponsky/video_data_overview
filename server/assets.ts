@@ -20,6 +20,9 @@ function ensure() {
       UNIQUE(item_id, opt_key))`);
   run(`CREATE TABLE IF NOT EXISTS asset_selections(
       item_id INTEGER PRIMARY KEY, opt_key TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+  try { run(`ALTER TABLE asset_items ADD COLUMN asset_id TEXT`); } catch {}
+  try { run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_asset_id ON asset_items(asset_id)`); } catch {}
+  run(`UPDATE asset_items SET asset_id = line || '.' || category || '.' || slug WHERE asset_id IS NULL`);
   run(`CREATE TABLE IF NOT EXISTS asset_requests(
       id INTEGER PRIMARY KEY AUTOINCREMENT, line TEXT NOT NULL, category TEXT NOT NULL,
       slug TEXT NOT NULL, note TEXT, status TEXT DEFAULT 'open',
@@ -40,7 +43,7 @@ export function listLines() {
 
 export function listAssets(line: string) {
   ensure();
-  const items = all(`SELECT id,line,category,slug,label,note FROM asset_items WHERE line=? ORDER BY category, slug`, [line]) as any[];
+  const items = all(`SELECT id,asset_id,line,category,slug,label,note FROM asset_items WHERE line=? ORDER BY category, slug`, [line]) as any[];
   const out: any[] = [];
   for (const it of items) {
     const opts = all(`SELECT opt_key,url,note FROM asset_options WHERE item_id=? ORDER BY opt_key`, [it.id]) as any[];
@@ -53,9 +56,10 @@ export function listAssets(line: string) {
 
 export function upsertItem(line: string, category: string, slug: string, label?: string, note?: string) {
   ensure();
-  run(`INSERT INTO asset_items(line,category,slug,label,note) VALUES(?,?,?,?,?)
-     ON CONFLICT(line,category,slug) DO UPDATE SET label=excluded.label, note=excluded.note`,
-    [line, category, slug, label || slug, note || null]);
+  const aid = `${line}.${category}.${slug}`;
+  run(`INSERT INTO asset_items(line,category,slug,label,note,asset_id) VALUES(?,?,?,?,?,?)
+     ON CONFLICT(line,category,slug) DO UPDATE SET label=excluded.label, note=excluded.note, asset_id=excluded.asset_id`,
+    [line, category, slug, label || slug, note || null, aid]);
   return (all(`SELECT id FROM asset_items WHERE line=? AND category=? AND slug=?`, [line, category, slug]) as any[])[0];
 }
 
@@ -105,7 +109,7 @@ export function resolveRequest(id: number) {
 /** 生产用：返回这条线全部已选资产 { "characters/mother": "v1", ... } */
 export function selectionsFor(line: string) {
   ensure();
-  const rows = all(`SELECT ai.category, ai.slug, s.opt_key, o.url
+  const rows = all(`SELECT ai.asset_id, ai.category, ai.slug, s.opt_key, o.url
                   FROM asset_items ai JOIN asset_selections s ON s.item_id=ai.id
                   JOIN asset_options o ON o.item_id=ai.id AND o.opt_key=s.opt_key
                   WHERE ai.line=?`, [line]) as any[];

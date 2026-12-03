@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 type Opt = { opt_key: string; url: string; note?: string };
-type Item = { id: number; line: string; category: string; slug: string; label?: string; options: Opt[]; selected: string | null; selected_at?: string };
+type Item = { id: number; asset_id?: string; line: string; category: string; slug: string; label?: string; options: Opt[]; selected: string | null; selected_at?: string };
 type Req = { id: number; category: string; slug: string; note?: string; created_at: string };
 type Line = { line: string; items: number; open_requests: number; unselected: number };
 
@@ -73,7 +73,7 @@ export default function AssetsPage() {
           <table className="min-w-full text-[12px]">
             <thead className="bg-panel/60 text-dim-2">
               <tr>
-                <th className="px-3 py-2 text-left">资产</th>
+                <th className="px-3 py-2 text-left">资产（唯一 ID）</th>
                 <th className="px-3 py-2 text-left">类别</th>
                 <th className="px-3 py-2 text-left">候选（点选）</th>
                 <th className="px-3 py-2 text-left">我的选择</th>
@@ -82,7 +82,10 @@ export default function AssetsPage() {
             <tbody>
               {data.items.map(it => (
                 <tr key={it.id} className="border-t border-line/50 align-top">
-                  <td className="px-3 py-3 font-medium">{it.slug}</td>
+                  <td className="px-3 py-3">
+                      <div className="font-medium">{it.slug}</div>
+                      <div className="font-mono text-[10.5px] text-dim-2">{it.asset_id || `${it.line}.${it.category}.${it.slug}`}</div>
+                    </td>
                   <td className="px-3 py-3 text-dim-2">{it.category}</td>
                   <td className="px-3 py-3">
                     <div className="flex flex-wrap gap-2">
