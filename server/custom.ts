@@ -8,6 +8,7 @@ import { listChannelStats, getRetention } from "./videoStats.ts";
 import { listReviews, upsertReview } from "./reviews.ts";
 import { listCost, addCost, voidCost } from "./cost.ts";
 import { listBalances, recordBalances } from "./balances.ts";
+import { listLines, listAssets, selectOption, addOption, addRequest, listRequests, resolveRequest, selectionsFor } from "./assets.ts";
 
 export function registerCustom(app: any) {
   app.get("/api/channel-stats", (c: any) =>
@@ -70,4 +71,25 @@ export function registerCustom(app: any) {
     })));
 
   app.get("/api/health-custom", (c: any) => c.json({ ok: true, custom: true }));
+
+  // ---- 资产审查（按故事线）----
+  app.get("/api/assets/lines", (c: any) => c.json({ lines: listLines() }));
+  app.get("/api/assets", (c: any) => c.json(listAssets(c.req.query("line") || "popo")));
+  app.get("/api/assets/selected/:line", (c: any) => c.json(selectionsFor(c.req.param("line"))));
+  app.post("/api/assets/select", async (c: any) => {
+    try { return c.json(selectOption(...(({ line, category, slug, opt_key }: any) => [line, category, slug, opt_key || null])(await c.req.json()))); }
+    catch (e: any) { return c.json({ error: String(e?.message || e) }, 400); }
+  });
+  app.post("/api/assets/option", async (c: any) => {
+    try { const b = await c.req.json(); return c.json(addOption(b.line, b.category, b.slug, b.opt_key, b.url, b.note)); }
+    catch (e: any) { return c.json({ error: String(e?.message || e) }, 400); }
+  });
+  app.post("/api/assets/request", async (c: any) => {
+    try { const b = await c.req.json(); return c.json(addRequest(b.line, b.category, b.slug, b.note)); }
+    catch (e: any) { return c.json({ error: String(e?.message || e) }, 400); }
+  });
+  app.get("/api/assets/requests", (c: any) => c.json({ items: listRequests(c.req.query("status") || "open") }));
+  app.post("/api/assets/request/resolve", async (c: any) => {
+    const b = await c.req.json(); return c.json(resolveRequest(Number(b.id)));
+  });
 }

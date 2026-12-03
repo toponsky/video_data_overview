@@ -7,6 +7,7 @@ import PublishPage from "./pages/Publish";
 import PulsePage from "./pages/Pulse";
 import { ReportsList, ReportDetail } from "./pages/Reports";
 import CompanyPage from "./pages/Company";
+import AssetsPage from "./pages/Assets";
 import { useApi, type Overview as OverviewData } from "./lib/api";
 import { RangeProvider, RangeControl, useRange } from "./lib/range";
 
@@ -170,6 +171,7 @@ function MobileBar() {
               {item("/publish", "发布记录")}
               {item("/pulse", "热榜")}
               {item("/reports", "日报")}
+              {item("/assets", "资产审查")}
             </nav>
 
             <div className="mt-5 px-3 text-[10px] uppercase tracking-widest text-dim-2">平台</div>
@@ -198,7 +200,7 @@ function MobileBar() {
 function TopBar() {
   const loc = useLocation();
   const { data } = useApi<OverviewData>("/api/overview");
-  const title = loc.pathname === "/" ? "总览" : loc.pathname.startsWith("/company") ? "公司发布" : loc.pathname.startsWith("/publish") ? "发布记录" : loc.pathname.startsWith("/pulse") ? "平台热榜" : loc.pathname.startsWith("/reports") ? "日报" : loc.pathname.startsWith("/p/") ? "平台详情" : "视频详情";
+  const title = loc.pathname === "/" ? "总览" : loc.pathname.startsWith("/company") ? "公司发布" : loc.pathname.startsWith("/publish") ? "发布记录" : loc.pathname.startsWith("/pulse") ? "平台热榜" : loc.pathname.startsWith("/reports") ? "日报" : loc.pathname.startsWith("/assets") ? "资产审查" : loc.pathname.startsWith("/p/") ? "平台详情" : "视频详情";
   const dayView = loc.pathname.startsWith("/pulse") || loc.pathname.startsWith("/publish");
   return (
     <header className="hidden items-center justify-between gap-4 border-b border-line/70 px-6 py-3.5 lg:flex">
@@ -239,6 +241,7 @@ export default function App() {
             <Route path="/company" element={<CompanyPage />} />
             <Route path="/publish" element={<PublishPage />} />
             <Route path="/pulse" element={<PulsePage />} />
+            <Route path="/assets" element={<AssetsPage />} />
             <Route path="/reports" element={<ReportsList />} />
             <Route path="/reports/:slug" element={<ReportDetail />} />
           </Routes>
