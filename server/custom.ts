@@ -8,7 +8,7 @@ import { listChannelStats, getRetention } from "./videoStats.ts";
 import { listReviews, upsertReview } from "./reviews.ts";
 import { listCost, addCost, voidCost } from "./cost.ts";
 import { listBalances, recordBalances } from "./balances.ts";
-import { listLines, listAssets, selectOption, addOption, addRequest, listRequests, resolveRequest, selectionsFor, pruneOptions, deleteOption } from "./assets.ts";
+import { listLines, listAssets, selectOption, addOption, addRequest, listRequests, resolveRequest, selectionsFor, pruneOptions, deleteOption, deleteItem } from "./assets.ts";
 
 export function registerCustom(app: any) {
   // 静态音频常被当成 octet-stream，浏览器不内联播放；这里补正确的 Content-Type
@@ -100,6 +100,10 @@ export function registerCustom(app: any) {
     let keep: string[] | undefined;
     try { const b = await c.req.json(); if (Array.isArray(b?.keep) && b.keep.length) keep = b.keep; } catch {}
     return c.json(pruneOptions(keep));
+  });
+  app.post("/api/assets/item/delete", async (c: any) => {
+    const b = await c.req.json();
+    return c.json(deleteItem(b.line, b.category, b.slug));
   });
   app.post("/api/assets/option/delete", async (c: any) => {
     const b = await c.req.json();

@@ -146,3 +146,13 @@ export function deleteOption(line: string, category: string, slug: string, optKe
   run(`DELETE FROM asset_selections WHERE item_id=? AND opt_key=?`, [it.id, optKey]);
   return { ok: true };
 }
+
+export function deleteItem(line: string, category: string, slug: string) {
+  ensure();
+  const it = (all(`SELECT id FROM asset_items WHERE line=? AND category=? AND slug=?`, [line, category, slug]) as any[])[0];
+  if (!it) return { ok: false, error: "asset_not_found" };
+  run(`DELETE FROM asset_options WHERE item_id=?`, [it.id]);
+  run(`DELETE FROM asset_selections WHERE item_id=?`, [it.id]);
+  run(`DELETE FROM asset_items WHERE id=?`, [it.id]);
+  return { ok: true };
+}
