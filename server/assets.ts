@@ -117,3 +117,23 @@ export function selectionsFor(line: string) {
   for (const r of rows) map[`${r.category}/${r.slug}`] = { opt: r.opt_key, url: r.url };
   return map;
 }
+
+/** 每个资产只保留指定的 opt_key（默认 v1..v5），其余删除。 */
+export function pruneOptions(keep: string[] = ["v1","v2","v3","v4","v5"]) {
+  ensure();
+  const items = all(`SELECT id FROM asset_items`) as any[];
+  let removed = 0;
+  for (const it of items) {
+    const opts = all(`SELECT opt_key FROM asset_options WHERE item_id=? ORDER BY opt_key`, [it.id]) as any[];
+    // 精确匹配 keep；若某版本有多个（如 v2_1），保留字典序第一个
+    const chosen = new Map<string,string>();
+    for (const o of opts) {
+      const k = o.opt_key as string;
+      const base = keep.find(v => k === v || k.startsWith(v + "_") || k.startsWith(v + "-"));
+      if (!base) { run(`DELETE FROM asset_options WHERE item_id=? AND opt_key=?`, [it.id, k]); removed++; continue; }
+      if (!chosen.has(base)) chosen.set(base, k);
+      else { run(`DELETE FROM asset_options WHERE item_id=? AND opt_key=?`, [it.id, k]); removed++; }
+    }
+  }
+  return { ok: true, removed };
+}
