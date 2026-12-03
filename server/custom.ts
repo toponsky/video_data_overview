@@ -11,6 +11,14 @@ import { listBalances, recordBalances } from "./balances.ts";
 import { listLines, listAssets, selectOption, addOption, addRequest, listRequests, resolveRequest, selectionsFor, pruneOptions, deleteOption } from "./assets.ts";
 
 export function registerCustom(app: any) {
+  // 静态音频常被当成 octet-stream，浏览器不内联播放；这里补正确的 Content-Type
+  app.use("/videos/*", async (c: any, next: any) => {
+    await next();
+    const path = c.req.path || "";
+    if (c.res && path.endsWith(".wav") && (c.res.headers.get("content-type") || "").includes("octet-stream")) {
+      c.res.headers.set("content-type", "audio/wav");
+    }
+  });
   app.get("/api/channel-stats", (c: any) =>
     c.json(listChannelStats(Number(c.req.query("days") || 7), Number(c.req.query("limit") || 60))));
   app.get("/api/retention/:id", (c: any) => c.json(getRetention(c.req.param("id"))));
