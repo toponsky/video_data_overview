@@ -171,7 +171,14 @@ function MobileBar() {
               {item("/publish", "发布记录")}
               {item("/pulse", "热榜")}
               {item("/reports", "日报")}
-              {item("/assets", "资产审查")}
+              <NavLink
+                to="/assets"
+                className={({ isActive }) =>
+                  `ml-3 flex items-center gap-2 rounded-lg border-l border-line/70 py-2 pl-3 pr-3 text-[12.5px] ${isActive ? "bg-white/[.08] font-medium text-ink" : "text-dim"}`
+                }
+              >
+                <span className="text-dim-2">└</span> 资产审查
+              </NavLink>
             </nav>
 
             <div className="mt-5 px-3 text-[10px] uppercase tracking-widest text-dim-2">平台</div>
