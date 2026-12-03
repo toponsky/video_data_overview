@@ -8,7 +8,7 @@ import { listChannelStats, getRetention } from "./videoStats.ts";
 import { listReviews, upsertReview } from "./reviews.ts";
 import { listCost, addCost, voidCost } from "./cost.ts";
 import { listBalances, recordBalances } from "./balances.ts";
-import { listLines, listAssets, selectOption, addOption, addRequest, listRequests, resolveRequest, selectionsFor, pruneOptions } from "./assets.ts";
+import { listLines, listAssets, selectOption, addOption, addRequest, listRequests, resolveRequest, selectionsFor, pruneOptions, deleteOption } from "./assets.ts";
 
 export function registerCustom(app: any) {
   app.get("/api/channel-stats", (c: any) =>
@@ -88,7 +88,15 @@ export function registerCustom(app: any) {
     try { const b = await c.req.json(); return c.json(addRequest(b.line, b.category, b.slug, b.note)); }
     catch (e: any) { return c.json({ error: String(e?.message || e) }, 400); }
   });
-  app.post("/api/assets/prune", (c: any) => c.json(pruneOptions()));
+  app.post("/api/assets/prune", async (c: any) => {
+    let keep: string[] | undefined;
+    try { const b = await c.req.json(); if (Array.isArray(b?.keep) && b.keep.length) keep = b.keep; } catch {}
+    return c.json(pruneOptions(keep));
+  });
+  app.post("/api/assets/option/delete", async (c: any) => {
+    const b = await c.req.json();
+    return c.json(deleteOption(b.line, b.category, b.slug, b.opt_key));
+  });
   app.get("/api/assets/requests", (c: any) => c.json({ items: listRequests(c.req.query("status") || "open") }));
   app.post("/api/assets/request/resolve", async (c: any) => {
     const b = await c.req.json(); return c.json(resolveRequest(Number(b.id)));

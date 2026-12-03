@@ -137,3 +137,12 @@ export function pruneOptions(keep: string[] = ["v1","v2","v3","v4","v5"]) {
   }
   return { ok: true, removed };
 }
+
+export function deleteOption(line: string, category: string, slug: string, optKey: string) {
+  ensure();
+  const it = (all(`SELECT id FROM asset_items WHERE line=? AND category=? AND slug=?`, [line, category, slug]) as any[])[0];
+  if (!it) return { ok: false, error: "asset_not_found" };
+  run(`DELETE FROM asset_options WHERE item_id=? AND opt_key=?`, [it.id, optKey]);
+  run(`DELETE FROM asset_selections WHERE item_id=? AND opt_key=?`, [it.id, optKey]);
+  return { ok: true };
+}
