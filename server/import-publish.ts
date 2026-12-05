@@ -23,6 +23,33 @@ const SOURCES = [
   { file: "run.log", platform: "xhs", label: "小红书" },
 ];
 
+/* ---------- 日期钥匙：结果时刻 → 真实日期 ----------
+ * 视频号/抖音的 run.log 绝大多数行只有 [HH:MM:SS]、没有日期。老实现用「从文件 mtime
+ * 往回数时间回绕次数」倒推日期，只要某天整日没发（那天一行都没有）、日志被切分，或文件
+ * 里混进了带 ISO 日期的新格式行，回绕次数就对不上，整段事件会被贴到错误日期上
+ * （实测错 3~12 天，看板因此凭空多出「12-04 发了 6 条」）。
+ *
+ * 同平台带 ISO 段落头的 publish 日志里，段落头时刻就是这次尝试的结束时刻，和 run.log
+ * 里那行 ✅/❌ 的时刻是同一个瞬间：实测视频号 27/27、抖音 45/45 精确相等，且全场没有
+ * 重复时刻。所以直接用「结束时刻」当钥匙反查日期，不猜、不累计误差。
+ */
+const ANCHOR_LOGS = new Map([
+  ["dy_run.log", "dy_publish.log"],
+  ["sph_run.log", "sph_publish.log"],
+]);
+
+async function loadEndDays(file: string): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  let text: string;
+  try { text = await fs.readFile(path.join(STATE, file), "utf8"); } catch { return map; }
+  for (const line of text.split("\n")) {
+    const h = line.match(/^===== (\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/);
+    if (!h) continue;
+    if (!map.has(h[2])) map.set(h[2], h[1]);   // 实测无重复时刻；万一撞车，先到先得
+  }
+  return map;
+}
+
 db.exec(`
 CREATE TABLE IF NOT EXISTS publish_events (
   id          TEXT PRIMARY KEY,
@@ -68,6 +95,8 @@ function parseLine(line, day) {
 
 // 标题 → 源文件名：各平台标题不同，但台账里 title 和 path 是一对
 const titleToFile = new Map();
+// 标题 → 台账里的真实发布日（发布当下写下的，用作日期自检的基准）
+const titleToDay = new Map();
 async function loadTitleMap() {
   const dir = path.join(FLOW_DIR, "state");
   let ok = true;
@@ -85,6 +114,12 @@ async function loadTitleMap() {
           titleToFile.set(full, file);
           titleToFile.set(full.slice(0, 120), file);   // 事件标题截断到 120
           titleToFile.set(full.slice(0, 20), file);    // 日志里标题可能只留前几十字
+          const day = String(v.published_at ?? "").slice(0, 10);
+          if (day) {
+            titleToDay.set(full, day);
+            titleToDay.set(full.slice(0, 120), day);
+            titleToDay.set(full.slice(0, 20), day);
+          }
         }
       }
     } catch {}
@@ -119,27 +154,23 @@ for (const src of SOURCES) {
   const stat = await fs.stat(file);
   const mtimeDay = stat.mtime.toISOString().slice(0, 10);
 
-  // 先用 mtime 当「最后一天」，数出日志里时间回绕（跨天）的次数，反推第一天的日期
+  // 日期钥匙（视频号/抖音）：见 loadEndDays 注释。没有钥匙的平台退回 mtime 这一天，
+  // 但 YouTube / 小红书 的日志每行都带 ISO 日期，走不到这个兜底。
+  const endDays = ANCHOR_LOGS.has(src.file) ? await loadEndDays(ANCHOR_LOGS.get(src.file)!) : new Map<string, string>();
   const raw = text.split("\n").map((l) => l.trim()).filter(Boolean);
-  let rollovers = 0, prevSec = null;
-  for (const line of raw) {
-    const m = line.match(TS_TIME);
-    if (!m) continue;
-    const sec = secOf(m[1]);
-    if (prevSec != null && sec < prevSec - 60) rollovers++;
-    prevSec = sec;
-  }
-  let day = addDays(mtimeDay, -rollovers);
+  // 起点取最早的段落头日期（Map 按文件顺序插入），只为让还没有结果的 pending 行有个合理落点；
+  // 所有有结果的事件都会被 endDays 精确改写。
+  let day = endDays.size ? endDays.values().next().value! : mtimeDay;
 
   let current = null;
-  let curSec = null;
+  let prevSec: number | null = null;
   let lastCopyTitle = null;  // 小红书的标题写在「文案：xxx」那行
   for (const line of raw) {
     const p0 = parseLine(line, day);
     if (p0 && p0.hhmmss) {
       const sec = secOf(p0.hhmmss);
-      if (curSec != null && sec < curSec - 60) day = addDays(day, 1);
-      curSec = sec;
+      if (prevSec != null && sec < prevSec - 60) day = addDays(day, 1);   // 跨天回绕（兜底）
+      prevSec = sec;
     }
     const p = p0 ? { ...p0, day: p0.hhmmss ? day : p0.day, at: p0.hhmmss ? `${day}T${p0.hhmmss}` : p0.at } : null;
     if (!p) continue;
@@ -159,6 +190,7 @@ for (const src of SOURCES) {
         platform: src.platform,
         day: p.day,
         started_at: p.at,
+        startTod: p.hhmmss,        // 只有时刻的行：等结果行再补真实日期
         finished_at: null,
         title: m ? m[2].trim().slice(0, 120) : (lastCopyTitle || null),
         status: "pending",
@@ -178,7 +210,17 @@ for (const src of SOURCES) {
         current.status = "failed";
         current.error = b.replace(/^[^：:]*[：:]?\s*/, "").slice(0, 80);
       }
-      current.finished_at = p.at;
+      // 结束时刻反查真实日期（见 loadEndDays 注释）：这一步同时修正 started_at 的日期，
+      // 老实现错位的根源就是 started_at 只有自下而上的回绕推算。
+      const endDay = p.hhmmss ? endDays.get(p.hhmmss) : null;
+      if (endDay) {
+        current.day = endDay;
+        day = endDay;                       // 让后续兜底回绕从正确的日期接着走
+        if (current.startTod) current.started_at = `${endDay}T${current.startTod}`;
+        current.finished_at = `${endDay}T${p.hhmmss}`;
+      } else {
+        current.finished_at = p.at;
+      }
       rows.push(current);
       current = null;
     }
@@ -228,6 +270,20 @@ for (const ok of rows.filter((r) => r.status === "success")) {
 }
 const kept = rows.filter((r) => !r.superseded);
 console.log(`发布事件 ${kept.length} 条（已折叠 ${rows.length - kept.length} 条重试失败）`);
+
+// 自检：成功事件的日期应与台账 published_at 一致（台账是发布当下写的，是唯一真值）。
+// 日志格式一变这里就会报警，而不是让错日期静静躺在看板里。
+const dayDrift = kept.filter((r) => {
+  if (r.status !== "success" || !r.title) return false;
+  const truth = titleToDay.get(r.title.trim()) || titleToDay.get(r.title.trim().slice(0, 20));
+  return !!truth && truth !== r.day;
+});
+if (dayDrift.length) {
+  console.log(`⚠ ${dayDrift.length} 条成功事件的日期与台账不符（以台账为准，检查日志日期回推）：`);
+  for (const r of dayDrift.slice(0, 5)) {
+    console.log(`   ${r.platform} ${r.day} → 应为 ${titleToDay.get(r.title.trim()) ?? titleToDay.get(r.title.trim().slice(0, 20))}  ${r.title.slice(0, 24)}`);
+  }
+}
 // 重建前先备份，出问题可回滚
 try {
   const bakDir = path.resolve(process.cwd(), "data", "backups");
