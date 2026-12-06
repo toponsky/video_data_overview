@@ -106,12 +106,13 @@ export function listGpuHourly(days = 7) {
     const rows = db.prepare(`
       SELECT substr(ts, 12, 2) AS hh,
              CASE WHEN util_pct >= 100 THEN 9 ELSE CAST(util_pct / 10 AS INTEGER) END AS b,
-             COUNT(*) AS n
+             COUNT(*) AS n, SUM(util_pct) AS s
         FROM gpu_samples
        WHERE day >= date('now', ?)
        GROUP BY hh, b`).all(`-${d - 1} day`) as any[];
 
     const hourTotals = new Array(24).fill(0);
+    const hourSum = new Array(24).fill(0);
     const grid: number[][] = Array.from({ length: 10 }, () => new Array(24).fill(0));
     for (const r of rows) {
       const hh = Number(r.hh);
@@ -120,11 +121,14 @@ export function listGpuHourly(days = 7) {
       if (!Number.isFinite(hh) || hh < 0 || hh > 23 || !Number.isFinite(n)) continue;
       grid[b][hh] += n;
       hourTotals[hh] += n;
+      hourSum[hh] += Number(r.s) || 0;
     }
     return {
       days: d,
       samples: hourTotals.reduce((a: number, b: number) => a + b, 0),
       hour_totals: hourTotals,
+      // 每个小时的平均利用率（没采样的小时为 null，折线断开）
+      avg_by_hour: hourTotals.map((n, h) => (n ? +(hourSum[h] / n).toFixed(1) : null)),
       rows: grid.map((line, b) => ({
         b,
         hours: line.map((n, h) => (hourTotals[h] ? +(100 * n / hourTotals[h]).toFixed(1) : 0)),

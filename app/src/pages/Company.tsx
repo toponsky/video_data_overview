@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useApi } from "../lib/api";
 import { Card, Stat, Loading } from "../components/ui";
 import { Curve } from "../components/ChannelStats";
+import { Chart, gpuLineOption } from "../components/charts";
 
 
 function phThumb(id: string, ch: string) {
@@ -73,6 +74,7 @@ export default function CompanyPage() {
   const [gpuRange, setGpuRange] = useState(7);
   const { data: gpuHourly } = useApi<{
     days: number; samples: number; hour_totals: number[];
+    avg_by_hour: (number | null)[];
     rows: { b: number; hours: number[] }[];
   }>(`/api/gpu/hourly?days=${gpuRange}`);
   const items = useMemo(
@@ -255,14 +257,6 @@ export default function CompanyPage() {
           const rows = gpuData?.days ?? [];
           const last = gpuData?.last;
           const gb = (mb: any) => (mb == null ? "—" : `${(Number(mb) / 1024).toFixed(1)} GB`);
-          const hours = Array.from({ length: 24 }, (_, h) => h);
-          const hourRows = gpuHourly?.rows ?? [];
-          // 横轴小时、纵轴使用率档：格子色相随档位从蓝到红，透明度随该档占比
-          const cellStyle = (b: number, v: number) => {
-            const hue = 200 - (200 - 8) * (b / 9);
-            const a = v > 0 ? 0.12 + 0.82 * (v / 100) : 0;
-            return { background: `hsl(${hue} 72% 42% / ${a.toFixed(3)})` };
-          };
           if (!rows.length) {
             return (
               <div className="text-[12px] text-dim-2">
@@ -286,7 +280,7 @@ export default function CompanyPage() {
 
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] text-dim">
-                  横轴＝小时 · 纵轴＝使用率档 · 格子＝该小时落在这一档的采样占比（%）
+                  横轴＝小时 · 纵轴＝平均利用率（最近 {gpuHourly?.days ?? gpuRange} 天同一小时取平均）
                 </span>
                 <div className="flex gap-1">
                   {[7, 30].map((d) => (
@@ -302,49 +296,18 @@ export default function CompanyPage() {
                   ))}
                 </div>
               </div>
-
-              <div className="overflow-x-auto pb-1">
-                <table className="border-separate border-spacing-[2px] text-[10px]">
-                  <thead>
-                    <tr>
-                      <th className="whitespace-nowrap px-1 text-right font-normal text-dim-2">使用率\小时</th>
-                      {hours.map((h) => (
-                        <th key={h} className="px-0 text-center font-normal text-dim-2">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {hourRows.map((r) => (
-                      <tr key={r.b}>
-                        <td className="whitespace-nowrap px-1 text-right tabular-nums text-dim-2">
-                          {r.b * 10}–{r.b * 10 + 10}%
-                        </td>
-                        {r.hours.map((v, h) => (
-                          <td key={h} className="p-0">
-                            <div
-                              className="h-[17px] w-[26px] rounded-[3px] text-center leading-[17px] tabular-nums"
-                              style={{
-                                ...cellStyle(r.b, v),
-                                color: v >= 40 ? "rgba(255,255,255,.95)" : v > 0 ? "rgba(255,255,255,.6)" : "transparent",
-                              }}
-                              title={`${r.b * 10}–${r.b * 10 + 10}% · ${h} 点 · 占 ${v.toFixed(1)}%${
-                                gpuHourly?.hour_totals?.[h] ? `（该小时 ${gpuHourly.hour_totals[h]} 个采样）` : "（该小时无采样）"
-                              }`}
-                            >
-                              {v >= 4 ? Math.round(v) : ""}
-                            </div>
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {gpuHourly && gpuHourly.samples === 0 && (
-                <div className="mt-1 text-[11px] text-dim-2">
-                  最近 {gpuRange} 天还没有采样，先攒数据；空白格＝该小时无采样或占比 &lt;4%。
-                </div>
-              )}
+              {(() => {
+                const avgs = gpuHourly?.avg_by_hour ?? [];
+                const totals = gpuHourly?.hour_totals ?? [];
+                if (!gpuHourly || !avgs.some((v) => v != null)) {
+                  return (
+                    <div className="py-3 text-[11px] text-dim-2">
+                      最近 {gpuRange} 天还没有采样，攒几分钟就出线了；没采样的小时折线会断开（不补 0）。
+                    </div>
+                  );
+                }
+                return <Chart option={gpuLineOption(avgs, totals)} height={190} />;
+              })()}
 
               <div className="mt-3 mb-1 text-[11px] text-dim">每日汇总 · 最近 30 天</div>
               <table className="w-full max-w-[560px]">
