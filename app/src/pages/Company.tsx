@@ -69,6 +69,7 @@ export default function CompanyPage() {
     `/api/cost${activeDay ? `?from=${activeDay}&to=${activeDay}` : ""}`
   );
   const { data: costAll } = useApi<{ items: any[] }>("/api/cost");
+  const { data: gpuData } = useApi<{ days: any[]; last: any }>("/api/gpu/daily?days=30");
   const items = useMemo(
     () => (data?.items ?? [])
       .filter((i) => (activeDay ? i.day === activeDay : true))
@@ -228,6 +229,61 @@ export default function CompanyPage() {
                       <td className="py-1 text-dim">{k}</td>
                       <td className="py-1 text-right">{day[k] ? day[k].toFixed(2) : "—"}</td>
                       <td className="py-1 text-right">{(all[k] || 0).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        })()}
+      </Card>
+
+      <Card
+        title="GPU 利用率"
+        extra={gpuData?.last ? `最近采样 ${hhmm(gpuData.last.ts)}` : "等待首次采样"}
+      >
+        {(() => {
+          const rows = gpuData?.days ?? [];
+          const last = gpuData?.last;
+          const gb = (mb: any) => (mb == null ? "—" : `${(Number(mb) / 1024).toFixed(1)} GB`);
+          if (!rows.length) {
+            return (
+              <div className="text-[12px] text-dim-2">
+                还没有采样数据。Pi 每分钟从算力面（192.168.178.104 · RTX 5090）取一次利用率，
+                第一行约 1 分钟后出现；原始采样保留 60 天。
+              </div>
+            );
+          }
+          return (
+            <div className="text-[12px]">
+              <div className="mb-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[11px] text-dim-2">
+                <span>算力面 192.168.178.104 · RTX 5090 · 每分钟采样</span>
+                {last && (
+                  <span>
+                    当前 <span className="text-emerald-300">{Number(last.util_pct).toFixed(1)}%</span>
+                    <span className="mx-1.5">·</span>
+                    显存 {gb(last.mem_used_mb)} / {gb(last.mem_total_mb)}
+                  </span>
+                )}
+              </div>
+              <table className="w-full max-w-[560px]">
+                <thead className="text-[11px] text-dim-2">
+                  <tr>
+                    <th className="text-left font-normal">日期</th>
+                    <th className="text-right font-normal">平均利用率</th>
+                    <th className="text-right font-normal">峰值</th>
+                    <th className="text-right font-normal">显存峰值</th>
+                    <th className="text-right font-normal">采样数</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.day} className="border-b border-line/30">
+                      <td className="py-1 text-dim">{r.day}</td>
+                      <td className="py-1 text-right tabular-nums">{Number(r.avg_util || 0).toFixed(1)}%</td>
+                      <td className="py-1 text-right tabular-nums">{Number(r.max_util || 0).toFixed(0)}%</td>
+                      <td className="py-1 text-right tabular-nums">{gb(r.max_mem_used_mb)}</td>
+                      <td className="py-1 text-right tabular-nums text-dim-2">{r.n}</td>
                     </tr>
                   ))}
                 </tbody>

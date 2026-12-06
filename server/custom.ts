@@ -8,6 +8,7 @@ import { listChannelStats, getRetention } from "./videoStats.ts";
 import { listReviews, upsertReview } from "./reviews.ts";
 import { listCost, addCost, voidCost } from "./cost.ts";
 import { listBalances, recordBalances } from "./balances.ts";
+import { addGpuSample, listGpuDaily } from "./gpu.ts";
 import { listLines, listAssets, selectOption, addOption, addRequest, listRequests, resolveRequest, selectionsFor, pruneOptions, deleteOption, deleteItem } from "./assets.ts";
 
 export function registerCustom(app: any) {
@@ -44,6 +45,17 @@ export function registerCustom(app: any) {
   app.post("/api/cost/void", async (c: any) => {
     try {
       return c.json(voidCost(await c.req.json()));
+    } catch (e: any) {
+      return c.json({ error: String(e?.message || e) }, 400);
+    }
+  });
+
+  // GPU 利用率：Pi 每分钟 ssh 算力面跑 nvidia-smi → POST 这里；页面按天聚合
+  app.get("/api/gpu/daily", (c: any) =>
+    c.json(listGpuDaily(Number(c.req.query("days") || 30))));
+  app.post("/api/gpu/sample", async (c: any) => {
+    try {
+      return c.json(addGpuSample(await c.req.json()));
     } catch (e: any) {
       return c.json({ error: String(e?.message || e) }, 400);
     }
