@@ -240,7 +240,11 @@ export default function CompanyPage() {
 
       <Card
         title="GPU 利用率"
-        extra={gpuData?.last ? `最近采样 ${hhmm(gpuData.last.ts)}` : "等待首次采样"}
+        right={
+          <span className="text-[11px] text-dim-2">
+            {gpuData?.last ? `最近采样 ${hhmm(gpuData.last.ts)}` : "等待首次采样"}
+          </span>
+        }
       >
         {(() => {
           const rows = gpuData?.days ?? [];
