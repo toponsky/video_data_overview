@@ -260,7 +260,7 @@ export default function CompanyPage() {
           // 横轴小时、纵轴使用率档：格子色相随档位从蓝到红，透明度随该档占比
           const cellStyle = (b: number, v: number) => {
             const hue = 200 - (200 - 8) * (b / 9);
-            const a = 0.05 + 0.85 * (v / 100);
+            const a = v > 0 ? 0.12 + 0.82 * (v / 100) : 0;
             return { background: `hsl(${hue} 72% 42% / ${a.toFixed(3)})` };
           };
           if (!rows.length) {
