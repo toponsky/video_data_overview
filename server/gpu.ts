@@ -136,3 +136,48 @@ export function listGpuHourly(days = 7) {
     };
   });
 }
+
+/**
+ * 某一天的 10 分钟 checkpoint 曲线：一天 144 格（00:00、00:10 … 23:50），
+ * 每格 = 这 10 分钟里采样利用率的平均（没采到的格子为 null，前端断开）。
+ * 和 /api/gpu/hourly 的区别：hourly 是同小时跨天平均（看作息），这个是看某一天的真实走势。
+ */
+export function listGpuDayCurve(day: string) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(day))
+    ? day
+    : new Date().toISOString().slice(0, 10);
+  return q((db) => {
+    ensureSchema(db);
+    const rows = db.prepare(`
+      SELECT CAST(substr(ts, 12, 2) AS INTEGER) * 6
+             + CAST(substr(ts, 15, 2) AS INTEGER) / 10 AS slot,
+             COUNT(*) AS n, SUM(util_pct) AS s
+        FROM gpu_samples
+       WHERE day = ?
+       GROUP BY slot`).all(d) as any[];
+
+    const totals = new Array(144).fill(0);
+    const sums = new Array(144).fill(0);
+    for (const r of rows) {
+      const slot = Number(r.slot);
+      if (!Number.isFinite(slot) || slot < 0 || slot > 143) continue;
+      totals[slot] += Number(r.n) || 0;
+      sums[slot] += Number(r.s) || 0;
+    }
+    const avg = totals.map((n, i) => (n ? +(sums[i] / n).toFixed(1) : null));
+    const all = db.prepare(
+      `SELECT COUNT(*) AS n, ROUND(AVG(util_pct),1) AS a, MAX(util_pct) AS m,
+              MAX(mem_used_mb) AS mm
+         FROM gpu_samples WHERE day = ?`
+    ).get(d) as any;
+    return {
+      day: d,
+      avg,
+      totals,
+      samples: Number(all?.n || 0),
+      avg_util: all?.a ?? null,
+      max_util: all?.m ?? null,
+      max_mem_used_mb: all?.mm ?? null,
+    };
+  });
+}

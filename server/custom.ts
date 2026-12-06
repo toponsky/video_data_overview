@@ -8,7 +8,7 @@ import { listChannelStats, getRetention } from "./videoStats.ts";
 import { listReviews, upsertReview } from "./reviews.ts";
 import { listCost, addCost, voidCost } from "./cost.ts";
 import { listBalances, recordBalances } from "./balances.ts";
-import { addGpuSample, listGpuDaily, listGpuHourly } from "./gpu.ts";
+import { addGpuSample, listGpuDaily, listGpuHourly, listGpuDayCurve } from "./gpu.ts";
 import { listLines, listAssets, selectOption, addOption, addRequest, listRequests, resolveRequest, selectionsFor, pruneOptions, deleteOption, deleteItem } from "./assets.ts";
 
 export function registerCustom(app: any) {
@@ -53,9 +53,12 @@ export function registerCustom(app: any) {
   // GPU 利用率：Pi 每分钟 ssh 算力面跑 nvidia-smi → POST 这里；页面按天聚合
   app.get("/api/gpu/daily", (c: any) =>
     c.json(listGpuDaily(Number(c.req.query("days") || 30))));
-  // 横轴 24 小时 × 纵轴利用率区间（10 档）的分布表
+  // 横轴 24 小时 × 纵轴利用率区间（10 档）的分布表（保留，折线已改看单日）
   app.get("/api/gpu/hourly", (c: any) =>
     c.json(listGpuHourly(Number(c.req.query("days") || 7))));
+  // 某一天的 10 分钟 checkpoint 曲线
+  app.get("/api/gpu/day", (c: any) =>
+    c.json(listGpuDayCurve(String(c.req.query("day") || ""))));
   app.post("/api/gpu/sample", async (c: any) => {
     try {
       return c.json(addGpuSample(await c.req.json()));

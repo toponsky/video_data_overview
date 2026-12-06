@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useApi } from "../lib/api";
 import { Card, Stat, Loading } from "../components/ui";
 import { Curve } from "../components/ChannelStats";
-import { Chart, gpuLineOption } from "../components/charts";
+import { Chart, gpuDayLineOption } from "../components/charts";
 
 
 function phThumb(id: string, ch: string) {
@@ -71,12 +71,10 @@ export default function CompanyPage() {
   );
   const { data: costAll } = useApi<{ items: any[] }>("/api/cost");
   const { data: gpuData } = useApi<{ days: any[]; last: any }>("/api/gpu/daily?days=30");
-  const [gpuRange, setGpuRange] = useState(7);
-  const { data: gpuHourly } = useApi<{
-    days: number; samples: number; hour_totals: number[];
-    avg_by_hour: (number | null)[];
-    rows: { b: number; hours: number[] }[];
-  }>(`/api/gpu/hourly?days=${gpuRange}`);
+  const { data: gpuDay } = useApi<{
+    day: string; avg: (number | null)[]; totals: number[];
+    samples: number; avg_util: number | null; max_util: number | null;
+  }>(`/api/gpu/day?day=${activeDay ?? ""}`);
   const items = useMemo(
     () => (data?.items ?? [])
       .filter((i) => (activeDay ? i.day === activeDay : true))
@@ -280,33 +278,24 @@ export default function CompanyPage() {
 
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] text-dim">
-                  横轴＝小时 · 纵轴＝平均利用率（最近 {gpuHourly?.days ?? gpuRange} 天同一小时取平均）
+                  横轴＝当天 00:00–23:50 · 每 10 分钟一个点 · 纵轴＝这 10 分钟的平均利用率
                 </span>
-                <div className="flex gap-1">
-                  {[7, 30].map((d) => (
-                    <button
-                      key={d}
-                      onClick={() => setGpuRange(d)}
-                      className={`rounded border px-1.5 py-0.5 text-[10px] transition ${
-                        gpuRange === d ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
-                      }`}
-                    >
-                      最近 {d} 天
-                    </button>
-                  ))}
-                </div>
+                <span className="text-[10px] text-dim-2">
+                  看的日期：{gpuDay?.day ?? activeDay ?? "今天"}
+                </span>
               </div>
               {(() => {
-                const avgs = gpuHourly?.avg_by_hour ?? [];
-                const totals = gpuHourly?.hour_totals ?? [];
-                if (!gpuHourly || !avgs.some((v) => v != null)) {
+                const avgs = gpuDay?.avg ?? [];
+                const totals = gpuDay?.totals ?? [];
+                if (!gpuDay || !avgs.some((v) => v != null)) {
                   return (
                     <div className="py-3 text-[11px] text-dim-2">
-                      最近 {gpuRange} 天还没有采样，攒几分钟就出线了；没采样的小时折线会断开（不补 0）。
+                      {gpuDay?.day ?? activeDay} 没有 GPU 采样（采集 12-06 才上线；或这天 Windows 没开机）。
+                      在「按天查看」里点今天就能看到。
                     </div>
                   );
                 }
-                return <Chart option={gpuLineOption(avgs, totals)} height={190} />;
+                return <Chart option={gpuDayLineOption(avgs, totals)} height={190} />;
               })()}
 
               <div className="mt-3 mb-1 text-[11px] text-dim">每日汇总 · 最近 30 天</div>

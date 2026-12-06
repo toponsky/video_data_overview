@@ -277,48 +277,52 @@ export const errorBarOption = (items: { name: string; value: number }[]): echart
   }],
 });
 
-/** GPU 利用率折线：横轴 24 小时，纵轴平均利用率（同一小时跨天取平均；没采样的小时断开） */
-export const gpuLineOption = (avgs: (number | null)[], totals: number[]): echarts.EChartsOption => ({
-  grid: { left: 42, right: 14, top: 14, bottom: 24 },
-  tooltip: {
-    trigger: "axis",
-    backgroundColor: "#0f1722",
-    borderColor: "#24354a",
-    textStyle: { color: "#e8eff8", fontSize: 12 },
-    formatter: (ps: any) => {
-      const p = Array.isArray(ps) ? ps[0] : ps;
-      if (!p) return "";
-      const h = Number(p.axisValue);
-      if (p.value == null) return `${h} 点<br/>无采样`;
-      return `${h} 点<br/><b>${Number(p.value).toFixed(1)}%</b><br/>${totals[h] ?? 0} 个采样`;
+/** GPU 利用率：某一天的 10 分钟 checkpoint 曲线（横轴 00:00–23:50，没采样断开） */
+export const gpuDayLineOption = (avgs: (number | null)[], totals: number[]): echarts.EChartsOption => {
+  const labels = Array.from({ length: 144 }, (_, i) =>
+    `${String(Math.floor(i / 6)).padStart(2, "0")}:${String((i % 6) * 10).padStart(2, "0")}`);
+  return {
+    grid: { left: 42, right: 14, top: 14, bottom: 24 },
+    tooltip: {
+      trigger: "axis",
+      backgroundColor: "#0f1722",
+      borderColor: "#24354a",
+      textStyle: { color: "#e8eff8", fontSize: 12 },
+      formatter: (ps: any) => {
+        const p = Array.isArray(ps) ? ps[0] : ps;
+        if (!p) return "";
+        const i = Number(p.dataIndex ?? 0);
+        if (p.value == null) return `${labels[i]}<br/>这 10 分钟没采到样`;
+        return `${labels[i]}<br/><b>${Number(p.value).toFixed(1)}%</b><br/>${totals[i] ?? 0} 个采样`;
+      },
     },
-  },
-  xAxis: {
-    type: "category",
-    boundaryGap: false,
-    data: Array.from({ length: 24 }, (_, h) => String(h)),
-    ...AXIS,
-    splitLine: { show: false },
-    axisLabel: { ...AXIS.axisLabel, formatter: (v: string) => `${v}时` },
-  },
-  yAxis: {
-    type: "value", min: 0, max: 100, ...AXIS,
-    axisLabel: { ...AXIS.axisLabel, formatter: (v: number) => `${v}%` },
-  },
-  series: [{
-    type: "line",
-    data: avgs,
-    connectNulls: false,
-    showSymbol: true,
-    symbol: "circle",
-    symbolSize: 4,
-    lineStyle: { width: 2, color: "#38bdf8" },
-    itemStyle: { color: "#38bdf8" },
-    areaStyle: {
-      color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-        { offset: 0, color: "rgba(56,189,248,.30)" },
-        { offset: 1, color: "rgba(56,189,248,0)" },
-      ]),
+    xAxis: {
+      type: "category",
+      boundaryGap: false,
+      data: labels,
+      ...AXIS,
+      splitLine: { show: false },
+      axisLabel: { ...AXIS.axisLabel, interval: 5, hideOverlap: true },
     },
-  }],
-});
+    yAxis: {
+      type: "value", min: 0, max: 100, ...AXIS,
+      axisLabel: { ...AXIS.axisLabel, formatter: (v: number) => `${v}%` },
+    },
+    series: [{
+      type: "line",
+      data: avgs,
+      connectNulls: false,
+      showSymbol: true,
+      symbol: "circle",
+      symbolSize: 4,
+      lineStyle: { width: 2, color: "#38bdf8" },
+      itemStyle: { color: "#38bdf8" },
+      areaStyle: {
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: "rgba(56,189,248,.30)" },
+          { offset: 1, color: "rgba(56,189,248,0)" },
+        ]),
+      },
+    }],
+  };
+};
