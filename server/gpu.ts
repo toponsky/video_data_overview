@@ -93,3 +93,42 @@ export function listGpuDaily(days = 30) {
     return { days: rows.reverse(), last: last || null };
   });
 }
+
+/**
+ * 按「小时 × 利用率区间」聚合：横轴 24 小时，纵轴 0–10%…90–100% 共 10 档，
+ * 格子 = 这一小时里落在这一档的采样占比（%）。用来回答「几点卡在什么档位」。
+ * 最近 days 天（默认 7，最多 90）。没采到样的小时整列为 0，前端留白。
+ */
+export function listGpuHourly(days = 7) {
+  const d = Math.max(1, Math.min(90, Number(days) || 7));
+  return q((db) => {
+    ensureSchema(db);
+    const rows = db.prepare(`
+      SELECT substr(ts, 12, 2) AS hh,
+             CASE WHEN util_pct >= 100 THEN 9 ELSE CAST(util_pct / 10 AS INTEGER) END AS b,
+             COUNT(*) AS n
+        FROM gpu_samples
+       WHERE day >= date('now', ?)
+       GROUP BY hh, b`).all(`-${d - 1} day`) as any[];
+
+    const hourTotals = new Array(24).fill(0);
+    const grid: number[][] = Array.from({ length: 10 }, () => new Array(24).fill(0));
+    for (const r of rows) {
+      const hh = Number(r.hh);
+      const b = Math.max(0, Math.min(9, Number(r.b)));
+      const n = Number(r.n);
+      if (!Number.isFinite(hh) || hh < 0 || hh > 23 || !Number.isFinite(n)) continue;
+      grid[b][hh] += n;
+      hourTotals[hh] += n;
+    }
+    return {
+      days: d,
+      samples: hourTotals.reduce((a: number, b: number) => a + b, 0),
+      hour_totals: hourTotals,
+      rows: grid.map((line, b) => ({
+        b,
+        hours: line.map((n, h) => (hourTotals[h] ? +(100 * n / hourTotals[h]).toFixed(1) : 0)),
+      })),
+    };
+  });
+}
