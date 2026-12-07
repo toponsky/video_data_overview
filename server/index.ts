@@ -696,14 +696,24 @@ app.get("/api/pulse", (c) => {
     "SELECT DISTINCT snapshot_date d FROM pulse_items ORDER BY d DESC").all() as any[])).map((r) => r.d as string);
   const day = date || dates[0] || "";
   const DISPLAY_TOP = 5;
+  // 2026-12-07 新增：?hours=24 只看「发布时间在最近 N 小时内」的视频。
+  // 热榜按赞粉比排，长视频攒几天点赞就会霸榜；按发布时间一筛，剩下的才是「这两天正在起势」的。
+  const hours = Math.min(720, Math.max(0, Number(c.req.query("hours") || 0) || 0));
+  const cutoff = hours ? Date.now() - hours * 3600_000 : 0;
+  const pubTs = (s: any) => {
+    if (!s) return 0;
+    const t = Date.parse(String(s).replace(" ", "T"));
+    return Number.isNaN(t) ? 0 : t;
+  };
   const allRows = day ? q((db) => db.prepare(
     "SELECT * FROM pulse_items WHERE snapshot_date=? ORDER BY keyword, platform, rank").all(day) as any[]) : [];
-  const rows = allRows.filter((r) => (r.rank || 99) <= DISPLAY_TOP);
+  const topRows = allRows.filter((r) => (r.rank || 99) <= DISPLAY_TOP);
+  const rows = cutoff ? topRows.filter((r) => pubTs(r.published_at) >= cutoff) : topRows;
   if (!allRows.length) {
     return c.json({ date: day, dates, keywords: [], summary: null, platforms: PULSE_PLATFORMS });
   }
 
-  const keywords = [...new Set(rows.map((r) => r.keyword))];
+  const keywords = [...new Set(topRows.map((r) => r.keyword))];   // 词头保留，格子空了也看得见是哪个词没新片
   const slugs = [...new Set(rows.map((r) => r.platform))];
 
   const payload = keywords.map((kw) => ({
@@ -812,7 +822,8 @@ app.get("/api/pulse", (c) => {
     }
   } catch { /* 忽略 */ }
 
-  return c.json({ date: day, dates, keywords: payload, summary, analysis, brief, health, platforms: PULSE_PLATFORMS });
+  return c.json({ date: day, dates, keywords: payload, summary, analysis, brief, health,
+                  filter: { hours, kept: rows.length, total: topRows.length }, platforms: PULSE_PLATFORMS });
 });
 
 /* ---------------- 日报 ---------------- */

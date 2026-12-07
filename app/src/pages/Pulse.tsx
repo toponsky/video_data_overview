@@ -63,6 +63,7 @@ interface PulseData {
   summary: PulseSummary | null;
   analysis: PulseAnalysis | null;
   health: { cells: number; ok_cells: number; failed_cells: number; errors: string[]; quota: boolean; status: string; page_data_from: string | null; api_calls: number | null; budget: number | null; cost_usd: number | null } | null;
+  filter: { hours: number; kept: number; total: number } | null;
   brief: {
     target_seconds: [number, number];
     target_source: string;
@@ -83,7 +84,11 @@ const secs = (s: number | null | undefined) => (s == null || !s ? "—" : `${Mat
 export default function PulsePage() {
   const [sp, setSp] = useSearchParams();
   const date = sp.get("date") || "";
-  const { data, error, loading } = useApi<PulseData>(`/api/pulse${date ? `?date=${date}` : ""}`);
+  const hours = sp.get("hours") || "";
+  const qs = new URLSearchParams();
+  if (date) qs.set("date", date);
+  if (hours) qs.set("hours", hours);
+  const { data, error, loading } = useApi<PulseData>(`/api/pulse${qs.toString() ? "?" + qs.toString() : ""}`);
 
   if (loading) return <Loading rows={4} />;
   if (error || !data) return <Card title="加载失败">{error || "没有数据"}</Card>;
@@ -103,6 +108,13 @@ export default function PulsePage() {
     setSp(next);
   };
 
+  const setHours = (h: string) => {
+    const next = new URLSearchParams(sp);
+    if (h) next.set("hours", h); else next.delete("hours");
+    setSp(next);
+  };
+  const HOUR_FILTERS: [string, string][] = [["", "不限"], ["24", "近 24 小时"], ["72", "近 3 天"]];
+
   const activeDay = date || data.date;
 
   return (
@@ -121,13 +133,32 @@ export default function PulsePage() {
             </button>
           ))}
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-dim-2">发布时间</span>
+          {HOUR_FILTERS.map(([v, label]) => (
+            <button
+              key={v || "all"}
+              onClick={() => setHours(v)}
+              className={`rounded-lg border px-3 py-1.5 text-[12px] transition ${
+                (hours || "") === v ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          {data.filter?.hours ? (
+            <span className="text-[11px] text-dim-2">
+              命中 {data.filter.kept}/{data.filter.total} 条 · 没命中的格子说明这段时间没新发布
+            </span>
+          ) : null}
+        </div>
       </Card>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">平台热榜 · Top 5</h1>
           <p className="mt-1 text-[11.5px] text-dim-2">
-            4 个关键词 × 3 个平台，每格取前 5，按「赞粉比 = 点赞 ÷ 粉丝」排序。快照日：{data.date}
+            4 个关键词 × 3 个平台，每格取前 5，按「赞粉比 = 点赞 ÷ 粉丝」排序。快照日：{data.date}{data.filter?.hours ? ` · 仅看发布 ≤ ${data.filter.hours} 小时` : ""}
             {data.summary?.scanned_at ? ` · 扫描于 ${new Date(data.summary.scanned_at).toLocaleString("zh-CN", { timeZone: "Europe/Dublin" })}` : ""}
             {data.health?.api_calls != null
               ? ` · 本次调用 ${data.health.api_calls}/${data.health.budget} 次 API${data.health.cost_usd != null ? `（约 $${data.health.cost_usd.toFixed(2)}）` : ""}`
@@ -318,7 +349,7 @@ export default function PulsePage() {
             {kw.platforms.map((p) => (
               <Card key={p.id} title={p.label} hint={`${p.items.length} 条`} className="overflow-hidden">
                 {p.items.length === 0 ? (
-                  <div className="py-4 text-center text-[11.5px] text-dim-2">该平台本词无达标内容</div>
+                  <div className="py-4 text-center text-[11.5px] text-dim-2">{data.filter?.hours ? `近 ${data.filter.hours} 小时该平台无新发布` : "该平台本词无达标内容"}</div>
                 ) : (
                   <div className="-mx-1">
                     <table className="w-full">
