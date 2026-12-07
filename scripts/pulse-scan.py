@@ -50,11 +50,15 @@ LAST: dict = {"error": None}
 # ---- 周更格子（2026-12-01 新增）----
 # 漫剧线只发小红书，所以这格只做小红书 + B 站；红果没有可用 API（tikhub 1086 个端点里没有），
 # 不伪造数据，等有数据源再接。
-WEEKLY_KEYWORDS = ["AI漫剧"]
+# 2026-12-07 Owner 批 #PULSE-XHS-1：把 剧情/娱乐/搞笑/时事热点 也加进周更，
+# 让小红书不再只有漫剧一格。红果是固定榜单（不按关键词搜），只给漫剧用，避免同一份榜挂到 5 个词下。
+WEEKLY_KEYWORDS = ["AI漫剧", "剧情", "娱乐", "搞笑", "时事热点"]
+WEEKLY_HONGGUO_KEYWORDS = {"AI漫剧"}
 WEEKLY_EVERY_DAYS = int(os.environ.get("PULSE_WEEKLY_DAYS", "7"))  # 距上次周更满 N 天就跑
 FORCE_WEEKLY = os.environ.get("PULSE_FORCE_WEEKLY", "0") == "1"      # 运维口子：强制立刻跑一次周更
+ONLY_WEEKLY = os.environ.get("PULSE_ONLY_WEEKLY", "0") == "1"        # 运维口子：只跑周更格，省掉日常两平台的调用
 RN_KEY = (os.environ.get("RN_KEY") or "").strip()
-RN_BUDGET = int(os.environ.get("PULSE_RN_BUDGET", "4"))         # rnote 调用硬上限（$0.02/次）
+RN_BUDGET = int(os.environ.get("PULSE_RN_BUDGET", "15"))        # rnote 调用硬上限（$0.02/次；5 词 × 2 页 + 重试余量）
 RCALLS = {"n": 0, "usd": 0.0}
 # 实测计价（rnote.dev）：蒲公英 $0.02/次、爬虫族 $0.01/次；5xx billed=false 不计费
 RN_PRICE = (("/api/v2/pgy", 0.02), ("/api/v2/crawler", 0.01), ("/api/v1/crawler", 0.01))
@@ -601,7 +605,8 @@ def main():
     conn = sqlite3.connect(DB)
     total = 0
     report = []
-    for kw, kw_en in KEYWORDS:
+    daily_kws = [] if ONLY_WEEKLY else KEYWORDS   # PULSE_ONLY_WEEKLY=1：跳过日常抖音/TikTok 两格
+    for kw, kw_en in daily_kws:
         # 2026-12-01：小红书从 tikhub 摘掉（长期 400/503，白烧调用），改到周更走 rnote
         for plat, fn, k in (("douyin", douyin, kw), ("tiktok", tiktok, kw_en)):
             LAST["error"] = None
@@ -662,7 +667,10 @@ def main():
             weekly = True
     print("周更格子：%s（上次 %s）" % ("跑" if weekly else "沿用上次", (_w[0] if _w else "无")), flush=True)
     for kw in WEEKLY_KEYWORDS:
-        for plat, fn in (("xhs", xhs_rnote), ("bilibili", bilibili), ("hongguo", lambda _kw: hongguo())):
+        plats = [("xhs", xhs_rnote), ("bilibili", bilibili)]
+        if kw in WEEKLY_HONGGUO_KEYWORDS:
+            plats.append(("hongguo", lambda _kw: hongguo()))
+        for plat, fn in plats:
             if weekly:
                 LAST["error"] = None
                 rows = fn(kw)
