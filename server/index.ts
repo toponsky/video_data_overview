@@ -708,7 +708,9 @@ app.get("/api/pulse", (c) => {
   const allRows = day ? q((db) => db.prepare(
     "SELECT * FROM pulse_items WHERE snapshot_date=? ORDER BY keyword, platform, rank").all(day) as any[]) : [];
   const topRows = allRows.filter((r) => (r.rank || 99) <= DISPLAY_TOP);
-  const rows = cutoff ? topRows.filter((r) => pubTs(r.published_at) >= cutoff) : topRows;
+  // 有时间筛选时在「全部入库条数（每格 TOP_STORE=20）」里筛，再取前 5；
+  // 先截 Top5 再筛的话，新片永远进不了前 5（赞粉比拼不过攒了几天的老片），24h 会几乎全空。
+  const rows = cutoff ? allRows.filter((r) => pubTs(r.published_at) >= cutoff) : topRows;
   if (!allRows.length) {
     return c.json({ date: day, dates, keywords: [], summary: null, platforms: PULSE_PLATFORMS });
   }
@@ -724,6 +726,7 @@ app.get("/api/pulse", (c) => {
       const meta = PULSE_PLATFORMS.find((p) => p.id === pid) || { id: pid, label: pid, color: "#64748b" };
       const items = rows.filter((r) => r.keyword === kw && r.platform === pid)
         .sort((a, b) => (a.rank || 99) - (b.rank || 99))
+        .slice(0, DISPLAY_TOP)
         .map((r, i) => ({
           rank: i + 1, title: r.title, author: r.author, fans: r.fans,
           likes: r.likes, comments: r.comments, collects: r.collects, shares: r.shares,
