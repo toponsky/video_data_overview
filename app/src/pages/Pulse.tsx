@@ -84,7 +84,8 @@ const secs = (s: number | null | undefined) => (s == null || !s ? "—" : `${Mat
 export default function PulsePage() {
   const [sp, setSp] = useSearchParams();
   const date = sp.get("date") || "";
-  const hours = sp.get("hours") || "";
+  // 默认「近 24 小时」：没带参数时按 24 算，点「不限」才显式写 hours=0
+  const hours = sp.get("hours") ?? "24";
   const qs = new URLSearchParams();
   if (date) qs.set("date", date);
   if (hours) qs.set("hours", hours);
@@ -113,7 +114,7 @@ export default function PulsePage() {
     if (h) next.set("hours", h); else next.delete("hours");
     setSp(next);
   };
-  const HOUR_FILTERS: [string, string][] = [["", "不限"], ["24", "近 24 小时"], ["72", "近 3 天"]];
+  const HOUR_FILTERS: [string, string][] = [["0", "不限"], ["24", "近 24 小时"], ["72", "近 3 天"]];
 
   const activeDay = date || data.date;
 
@@ -140,7 +141,7 @@ export default function PulsePage() {
               key={v || "all"}
               onClick={() => setHours(v)}
               className={`rounded-lg border px-3 py-1.5 text-[12px] transition ${
-                (hours || "") === v ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
+                (hours || "0") === v ? "border-sky-400/50 bg-sky-400/10 text-ink" : "border-line text-dim hover:text-ink"
               }`}
             >
               {label}
