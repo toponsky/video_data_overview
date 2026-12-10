@@ -228,6 +228,80 @@ for (const src of SOURCES) {
   if (current) rows.push(current);
 }
 
+/* ---------- 公司侧直发（xhs-flow 日志停写后的补位） ----------
+ * 2026-12-05 04:10 之后 xhs-flow 的 run.log / 台账不再写：实际发布改走视频号 API
+ * （publish_sph_api.py → 视频翻拍公司/state/publish-channels.log，队列见 content/queue/*.json）。
+ * 只解析 xhs-flow 日志会让看板「发布记录」永远停在 12-05，所以这里把公司侧发布并进来：
+ *   - 数据源：publish-channels.log，每次成功直发一行「ISO 时间 + slug + ui/api」
+ *   - 标题：取队列里的 desc（真实发布文案），而不是 title（内部短标题）；
+ *     看板按「标题前 12 字」匹配播放量，用 desc 才能挂上
+ *   - 去重：同一天同 slug 的多行视为重试，合成 1 条（attempt 记次数）；
+ *     与日志已解析出的事件按「同平台+同天+标题前 12 字」或「同平台+时间差 <10 分钟」判重
+ */
+const COMPANY_ROOT = process.env.BSF_ROOT || path.join(process.env.HOME || "", "视频翻拍公司");
+const COMPANY_START_DAY = "2026-12-05";   // xhs-flow 停写日；更早的历史仍由日志/台账负责
+const CHANNELS_LOG = path.join(COMPANY_ROOT, "state", "publish-channels.log");
+const QUEUE_DIR = path.join(COMPANY_ROOT, "content", "queue");
+
+const queueBySlug = new Map();
+try {
+  for (const f of await fs.readdir(QUEUE_DIR)) {
+    if (!f.endsWith(".json") || f.includes(".bak")) continue;
+    let q;
+    try { q = JSON.parse(await fs.readFile(path.join(QUEUE_DIR, f), "utf8")); } catch { continue; }
+    for (const it of q.items ?? []) {
+      if (it?.slug && !queueBySlug.has(it.slug)) queueBySlug.set(it.slug, it);
+    }
+  }
+} catch { /* 公司目录不在（例如 Pi）就跳过 */ }
+
+const title12 = (t) => String(t || "").trim().slice(0, 12);
+const sameDayTitle = new Set(rows.map((r) => `${r.platform}|${r.day}|${title12(r.title)}`));
+const timesByPlatform = new Map();
+for (const r of rows) {
+  if (!r.started_at) continue;
+  const arr = timesByPlatform.get(r.platform) ?? [];
+  arr.push(new Date(r.started_at).getTime());
+  timesByPlatform.set(r.platform, arr);
+}
+
+let companyAdded = 0;
+try {
+  const grouped = new Map();   // `${day}|${slug}` → { first, last, n }
+  for (const line of (await fs.readFile(CHANNELS_LOG, "utf8")).split("\n")) {
+    const m = line.trim().match(/^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}[^ ]*\s+(\S+)\s+(?:ui|api)$/);
+    if (!m) continue;
+    const day = m[1];
+    if (day < COMPANY_START_DAY) continue;
+    const at = line.trim().split(/\s+/)[0];
+    const k = `${day}|${m[2]}`;
+    const cur = grouped.get(k) ?? { first: at, last: at, n: 0 };
+    if (at < cur.first) cur.first = at;
+    if (at > cur.last) cur.last = at;
+    cur.n++;
+    grouped.set(k, cur);
+  }
+  for (const [k, g] of grouped) {
+    const [day, slug] = k.split("|");
+    const it = queueBySlug.get(slug);
+    const title = String(it?.desc || it?.title || slug).trim().slice(0, 120);
+    // 与日志事件判重：同天同平台同标题前 12 字，或同平台 10 分钟内已有记录
+    if (sameDayTitle.has(`channels|${day}|${title12(title)}`)) continue;
+    const t0 = new Date(g.first).getTime();
+    const dupByTime = (timesByPlatform.get("channels") ?? []).some((t) => Number.isFinite(t) && Math.abs(t - t0) < 10 * 60 * 1000);
+    if (dupByTime) continue;
+    rows.push({
+      platform: "channels", day,
+      started_at: new Date(g.first).toISOString(), finished_at: new Date(g.last).toISOString(),
+      title, status: "success", error: null, url: null,
+      source_file: `${slug}.mp4`,   // slug 唯一，直接当视频标识（队列里文件名多为 final.mp4，会撞）
+    });
+    sameDayTitle.add(`channels|${day}|${title12(title)}`);
+    companyAdded++;
+  }
+} catch { /* 没有 publish-channels.log 就只走 xhs-flow */ }
+if (companyAdded) console.log(`公司侧直发补入 ${companyAdded} 条（publish-channels.log，${COMPANY_START_DAY} 起）`);
+
 // 计算同一天同平台同标题的尝试次数
 const attempts = new Map();
 for (const r of rows) {
@@ -246,9 +320,10 @@ const ins = db.prepare(`
     error=excluded.error, url=excluded.url, attempt=excluded.attempt
 `);
 
-// 补统一视频标识
+// 补统一视频标识（公司侧直发已经带了 slug 标识，别覆盖）
 await loadTitleMap();
 for (const r of rows) {
+  if (r.source_file) continue;
   const key = (r.title || "").trim();
   r.source_file = key
     ? (titleToFile.get(key) || titleToFile.get(key.slice(0, 20)) || null)
