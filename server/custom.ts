@@ -3,7 +3,7 @@
  * 只需在 index.ts 里有一行：registerCustom(app);
  * 丢了就跑 scripts/ensure_routes.py 补回来。
  */
-import { q } from "./db.ts";
+import { q, setMeta, getMeta } from "./db.ts";
 import { listChannelStats, getRetention } from "./videoStats.ts";
 import { listReviews, upsertReview } from "./reviews.ts";
 import { listCost, addCost, voidCost } from "./cost.ts";
@@ -12,6 +12,19 @@ import { addGpuSample, listGpuDaily, listGpuHourly, listGpuDayCurve } from "./gp
 import { listLines, listAssets, selectOption, addOption, addRequest, listRequests, resolveRequest, selectionsFor, pruneOptions, deleteOption, deleteItem } from "./assets.ts";
 
 export function registerCustom(app: any) {
+  // 三平台登录保活心跳（Mac 上的 platform_keepalive.py 每次跑完 POST 上来）
+  app.get("/api/keepalive", (c: any) => {
+    try {
+      const raw = getMeta("platform_keepalive");
+      return c.json({ ok: true, ...(raw ? JSON.parse(raw) : {}) });
+    } catch { return c.json({ ok: false }); }
+  });
+  app.post("/api/keepalive", async (c: any) => {
+    const body = await c.req.json();
+    setMeta("platform_keepalive", JSON.stringify(body));
+    return c.json({ ok: true });
+  });
+
   // 静态音频常被当成 octet-stream，浏览器不内联播放；这里补正确的 Content-Type
   app.use("/videos/*", async (c: any, next: any) => {
     await next();

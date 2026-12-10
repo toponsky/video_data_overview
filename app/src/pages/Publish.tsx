@@ -15,11 +15,12 @@ interface PubData {
   days: { day: string; total: number; ok: number; bad: number; platforms: Record<string, { n: number; ok: number; bad: number; pending: number; retries: number }> }[];
   events: PubEvent[];
   totals: { attempts: number; ok: number; bad: number; retries: number; days: number };
+  keepalive?: { checked_at?: string; items?: Record<string, { state: string; at?: string; title?: string }> } | null;
   followers?: { followers: number; captured_at: string } | null;
 }
 
+// 2026-12-10 Owner 口径：只发 视频号 + 抖音 + 小红书；YouTube 彻底不发，从页面移除
 const PLATFORMS: Record<string, { label: string; color: string }> = {
-  youtube: { label: "YouTube", color: "#ff4444" },
   channels: { label: "视频号", color: "#07c160" },
   douyin: { label: "抖音", color: "#00f2ea" },
   xhs: { label: "小红书", color: "#ff2442" },
@@ -27,7 +28,7 @@ const PLATFORMS: Record<string, { label: string; color: string }> = {
 
 // 明细表展开四列。视频号以前不占列（11-30 时它没有逐条发布台账，列里永远空着）；
 // 2026-12-10 起直发日志已并入 publish_events，视频号的发布结果与播放量都能对上，恢复该列。
-const COLUMNS = ["channels", "xhs", "douyin", "youtube"] as const;
+const COLUMNS = ["channels", "douyin", "xhs"] as const;
 
 const STATUS_BADGE: Record<string, { t: string; cls: string }> = {
   success: { t: "成功", cls: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" },
@@ -217,33 +218,70 @@ export default function Publish() {
         </div>
       </Card>
 
-      <Card title="平台分布" hint={`${selected} · 各平台发布条数与结果`}>
-        {platformCount === 0 ? (
-          <div className="text-[12px] text-dim-2">这一天还没有发布记录</div>
-        ) : (
-          <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[12px] sm:grid-cols-4">
-            {Object.entries(PLATFORMS)
-              .filter(([id]) => day.platforms[id])
-              .map(([id, p]) => {
-                const c = day.platforms[id];
-                return (
-                  <div key={id} className="flex items-baseline justify-between border-b border-line/30 py-1">
-                    <span className="flex items-center gap-1.5 text-dim">
-                      <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
-                      {p.label}
-                    </span>
-                    <span className="tabular-nums">
-                      <span className="text-emerald-300">{c.ok} 成功</span>
-                      {c.bad > 0 && <span className="text-rose-300"> / {c.bad} 失败</span>}
-                      {c.pending > 0 && <span className="text-amber-300"> / {c.pending} 未完成</span>}
-                      {c.retries > 0 && <span className="text-dim-2"> · 重试 {c.retries}</span>}
-                    </span>
-                  </div>
-                );
-              })}
-          </div>
-        )}
+      <Card title="平台分布" hint={`${selected} · 三平台：已发 / 失败（含错误码）/ 当天无内容`}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {Object.entries(PLATFORMS).map(([id, p]) => {
+            const c = day.platforms[id] as { n: number; ok: number; bad: number; pending: number; retries: number } | undefined;
+            const errs = events.filter((e) => e.platform === id && e.status === "failed").map((e) => (e.error || "未知").replace(/:.*$/, "").slice(0, 16));
+            return (
+              <div key={id} className="rounded-lg border border-line/60 bg-white/[.02] px-3 py-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[12px] text-dim">
+                    <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+                    {p.label}
+                  </span>
+                  {!c || c.n === 0 ? (
+                    <span className="text-[10.5px] text-dim-2">当天无内容</span>
+                  ) : c.bad > 0 ? (
+                    <span className="text-[10.5px] text-rose-300">失败 {c.bad}</span>
+                  ) : c.pending > 0 ? (
+                    <span className="text-[10.5px] text-amber-300">待发 {c.pending}</span>
+                  ) : (
+                    <span className="text-[10.5px] text-emerald-300">已发 {c.ok}</span>
+                  )}
+                </div>
+                <div className="mt-1 text-[11px] text-dim-2">
+                  {!c || c.n === 0 ? "没排期" : `${c.ok} 成功 / ${c.bad} 失败${c.pending ? ` / ${c.pending} 待发` : ""}${c.retries ? ` · 重试 ${c.retries}` : ""}`}
+                </div>
+                {errs.length > 0 && (
+                  <div className="mt-1 font-mono text-[10px] text-rose-300">{[...new Set(errs)].slice(0, 3).join(" · ")}</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </Card>
+
+      <Card title="平台登录态" hint={data.keepalive?.checked_at ? `最近检测 ${data.keepalive.checked_at.slice(5, 16).replace("T", " ")}` : "还没有心跳记录"}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {Object.entries(PLATFORMS).map(([id, p]) => {
+            const k = data.keepalive?.items?.[id];
+            const ok = k?.state === "ok";
+            return (
+              <div key={id} className="flex items-center justify-between rounded-lg border border-line/60 bg-white/[.02] px-3 py-2">
+                <span className="flex items-center gap-1.5 text-[12px] text-dim">
+                  <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+                  {p.label}
+                </span>
+                <span className={`text-[11px] ${ok ? "text-emerald-300" : k ? "text-rose-300" : "text-dim-2"}`}>
+                  {!k ? "无记录" : ok ? "OK" : k.state.toUpperCase()} {k?.at ? `· ${k.at.slice(11, 16)}` : ""}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-2 text-[10.5px] text-dim-2">来源：Mac 上 <code className="font-mono">scripts/platform_keepalive.py</code> 每轮 POST 到 <code className="font-mono">/api/keepalive</code>；失效会各自发邮件。</div>
+      </Card>
+
+      <details className="rounded-xl border border-line/60 bg-white/[.02] px-4 py-3">
+        <summary className="cursor-pointer text-[12px] text-dim">平台差异说明（硬性要求，供人查）</summary>
+        <ul className="mt-2 space-y-1 text-[11.5px] leading-relaxed text-dim-2">
+          <li>· <b>视频号</b>：竖屏 1080×1920；&gt;5MB 自动压 720p 上传；标题与简介原样；# 话题写在简介里。</li>
+          <li>· <b>抖音</b>：竖屏 1080×1920；时长/文件大小上限以网页端为准（实测中）；话题用 #；封面自动取帧，可改。</li>
+          <li>· <b>小红书</b>：竖屏；<b>笔记标题 ≤20 字</b>（超了要截短）；正文 ≤1000 字；话题 # 写在正文；审核对「AI生成」与医疗金融词更严。</li>
+          <li>· 同一条内容三平台同标题同简介；只在平台硬限制时做必要适配（标题截断/比例），不改内容。</li>
+        </ul>
+      </details>
 
       <Card
         title={`${selected} 发布明细`}

@@ -375,6 +375,7 @@ app.get("/api/publish", (c) => {
     `SELECT e.*, a.archived_at AS archived_at
        FROM publish_events e
        LEFT JOIN video_archives a ON a.source_file = e.source_file
+      WHERE e.platform <> 'youtube'
       ORDER BY e.started_at DESC LIMIT 5000`
   ).all() as VideoRow[]);
 
@@ -434,9 +435,16 @@ app.get("/api/publish", (c) => {
 
   const dayList = [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, days);
   const sum = (arr: any[], k: string) => arr.reduce((a, x) => a + (x[k] || 0), 0);
+  let keepalive: any = null;
+  try {
+    const raw = q((db) => db.prepare("SELECT value FROM meta WHERE key='platform_keepalive'").get() as any);
+    if (raw?.value) keepalive = JSON.parse(raw.value);
+  } catch { /* 忽略 */ }
+
   return c.json({
     days: dayList,
     followers,
+    keepalive,
     events: events.slice(0, 5000),
     totals: {
       attempts: sum(dayList, "total"),
