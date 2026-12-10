@@ -253,12 +253,12 @@ export default function Publish() {
           <table className="w-full min-w-[880px] text-left text-[12px]">
             <thead className="text-[11px] text-dim-2">
               <tr className="border-b border-line/60">
-                <th className="py-2 pr-3">视频</th>
-                <th className="py-2 pr-3">归档时间</th>
-                <th className="py-2 pr-3">发布时间</th>
-                <th className="py-2 pr-3">播放量</th>
+                <th className="whitespace-nowrap py-2 pr-3">视频</th>
+                <th className="whitespace-nowrap py-2 pr-3">归档时间</th>
+                <th className="whitespace-nowrap py-2 pr-3">发布时间</th>
+                <th className="whitespace-nowrap py-2 pr-3">播放量</th>
                 {COLUMNS.map((p) => (
-                  <th key={p} className="py-2 pr-3">
+                  <th key={p} className="whitespace-nowrap py-2 pr-3">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2 w-2 rounded-full" style={{ background: PLATFORMS[p].color }} />
                       {PLATFORMS[p].label}
