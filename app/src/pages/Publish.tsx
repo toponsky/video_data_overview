@@ -15,7 +15,7 @@ interface PubData {
   days: { day: string; total: number; ok: number; bad: number; platforms: Record<string, { n: number; ok: number; bad: number; pending: number; retries: number }> }[];
   events: PubEvent[];
   totals: { attempts: number; ok: number; bad: number; retries: number; days: number };
-  keepalive?: { checked_at?: string; items?: Record<string, { state: string; at?: string; title?: string }> } | null;
+  keepalive?: { checked_at?: string; spaces?: number | null; items?: Record<string, { state: string; at?: string; title?: string }> } | null;
   followers?: { followers: number; captured_at: string } | null;
 }
 
@@ -269,6 +269,10 @@ export default function Publish() {
               </div>
             );
           })}
+        </div>
+        <div className={`mt-2 text-[11px] ${(data.keepalive?.spaces ?? 0) > 0 ? "text-rose-300" : "text-dim-2"}`}>
+          残留 ego space：{data.keepalive?.spaces ?? "—"} 个
+          {(data.keepalive?.spaces ?? 0) > 0 ? "（有泄漏，跑 scripts/ego_spaces.py --close 清理）" : ""}
         </div>
         <div className="mt-2 text-[10.5px] text-dim-2">来源：Mac 上 <code className="font-mono">scripts/platform_keepalive.py</code> 每轮 POST 到 <code className="font-mono">/api/keepalive</code>；失效会各自发邮件。</div>
       </Card>
