@@ -250,7 +250,7 @@ export default function Publish() {
         hint={`${dayRows.length} 个视频 · 每格显示该平台的发布结果与时间`}
       >
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[880px] text-left text-[12px]">
+          <table className="w-full min-w-[960px] text-left text-[12px]">
             <thead className="text-[11px] text-dim-2">
               <tr className="border-b border-line/60">
                 <th className="whitespace-nowrap py-2 pr-3">视频</th>
@@ -307,7 +307,7 @@ export default function Publish() {
                       if (!e) return <td key={p} className="py-2 pr-3 text-dim-2">—</td>;
                       const st = STATUS_BADGE[e.status] ?? STATUS_BADGE.pending;
                       return (
-                        <td key={p} className="py-2 pr-3"
+                        <td key={p} className="whitespace-nowrap py-2 pr-3"
                             title={[e.error, typeof e.metrics?.views === "number" ? `播放 ${e.metrics.views}` : "还没抓到该平台的播放量"]
                               .filter(Boolean).join(" · ")}>
                           {e.url
