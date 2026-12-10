@@ -25,8 +25,9 @@ const PLATFORMS: Record<string, { label: string; color: string }> = {
   xhs: { label: "小红书", color: "#ff2442" },
 };
 
-// 明细表只展开这三列（视频号不占列，见 2026-11-30 决策）
-const COLUMNS = ["xhs", "douyin", "youtube"] as const;
+// 明细表展开四列。视频号以前不占列（11-30 时它没有逐条发布台账，列里永远空着）；
+// 2026-12-10 起直发日志已并入 publish_events，视频号的发布结果与播放量都能对上，恢复该列。
+const COLUMNS = ["channels", "xhs", "douyin", "youtube"] as const;
 
 const STATUS_BADGE: Record<string, { t: string; cls: string }> = {
   success: { t: "成功", cls: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" },
@@ -50,7 +51,6 @@ interface VideoRow {
   firstDay: string; firstAt: string; archivedAt: string | null; url: string | null;
   views: number | null; viewsByPlatform: Record<string, number>;
   cells: Record<string, PubEvent | undefined>;
-  hasChannels: boolean;
 }
 
 export default function Publish() {
@@ -105,7 +105,6 @@ export default function Publish() {
         viewsByPlatform,
         url: urls[0] ?? null,
         cells,
-        hasChannels: evs.some((e) => e.platform === "channels"),
       });
     }
     return out;
@@ -251,7 +250,7 @@ export default function Publish() {
         hint={`${dayRows.length} 个视频 · 每格显示该平台的发布结果与时间`}
       >
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-[12px]">
+          <table className="w-full min-w-[880px] text-left text-[12px]">
             <thead className="text-[11px] text-dim-2">
               <tr className="border-b border-line/60">
                 <th className="py-2 pr-3">视频</th>
@@ -286,9 +285,6 @@ export default function Publish() {
                           {r.url
                             ? <a className="hover:text-sky-300" href={r.url} target="_blank" rel="noreferrer">{r.title}</a>
                             : r.title}
-                          {r.hasChannels && (
-                            <span className="block text-[10.5px] text-dim-2">另有视频号发布</span>
-                          )}
                         </span>
                       </span>
                     </td>
@@ -330,7 +326,7 @@ export default function Publish() {
               })}
               {!dayRows.length && (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-dim-2">
+                  <td colSpan={8} className="py-6 text-center text-dim-2">
                     这一天没有新的视频首发{events.length ? `（有 ${events.length} 条平台记录，但所属视频首发在别的日子）` : ""}
                   </td>
                 </tr>
