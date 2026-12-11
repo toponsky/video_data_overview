@@ -105,10 +105,13 @@ app.patch("/api/company/:slug", async (c) => {
 app.get("/api/health", (c) => c.json({ ok: true, last_import: getMeta("last_import"), now: new Date().toISOString() }));
 
 app.get("/api/overview", (c) => {
-  const platforms = loadPlatforms().map((p) => {
-    const videos = loadVideos(p.id);
-    return platformDTO(p, withPercentile(videos));
-  });
+  // 2026-12-11 Owner 口径：YouTube 彻底不发 → 从总览/侧栏/页面里整体移除（数据仍采集，只是不展示）
+  const platforms = loadPlatforms()
+    .filter((p) => p.id !== "youtube")
+    .map((p) => {
+      const videos = loadVideos(p.id);
+      return platformDTO(p, withPercentile(videos));
+    });
   const active = platforms.filter((p) => p.videos.length);
   return c.json({
     platforms,
