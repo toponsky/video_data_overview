@@ -13,6 +13,20 @@ import { listLines, listAssets, selectOption, addOption, addRequest, listRequest
 
 export function registerCustom(app: any) {
   // 三平台登录保活心跳（Mac 上的 platform_keepalive.py 每次跑完 POST 上来）
+  // 跨平台发布结果回写（2026-12-11：抖音/小红书发布成功也要进 publish_events，/publish 才说真话）
+  app.post("/api/publish-events", async (c: any) => {
+    const b = await c.req.json();
+    if (!b.slug || !b.platform) return c.json({ ok: false, error: "slug/platform required" }, 400);
+    const day = b.day || new Date().toISOString().slice(0, 10);
+    const id = b.id || `ev-${b.slug}-${day}-${b.platform}`;
+    const now = b.at || new Date().toISOString();
+    q((db) => db.prepare(
+      `INSERT OR REPLACE INTO publish_events (id, platform, day, started_at, finished_at, title, status, error, url, attempt)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`
+    ).run(id, b.platform, day, b.started_at || now, b.finished_at || now, b.title || "", b.status || "success", b.error || null, b.url || null, b.attempt || 1));
+    return c.json({ ok: true, id });
+  });
+
   app.get("/api/keepalive", (c: any) => {
     try {
       const raw = getMeta("platform_keepalive");
