@@ -135,7 +135,8 @@ if (!hasLogs) {
   try {
     const dump = JSON.parse(await fs.readFile(JSON_OUT, "utf8"));
     db.exec("BEGIN");
-    db.exec("DELETE FROM publish_events");
+    // 保留跨平台回写的行（id 以 ev- 开头，2026-12-11 抖音/小红书发布结果），只重建日志派生的行
+    db.exec("DELETE FROM publish_events WHERE id NOT LIKE 'ev-%'");
     const ins0 = db.prepare(`INSERT INTO publish_events (id,platform,day,started_at,finished_at,title,status,error,url,attempt,source_file) VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
     for (const r of dump.events ?? []) ins0.run(r.id, r.platform, r.day, r.started_at, r.finished_at, r.title, r.status, r.error, r.url, r.attempt, r.source_file ?? null);
     db.exec("COMMIT");
@@ -370,7 +371,8 @@ try {
 // 日志是唯一事实来源：每次重建，避免历史解析错误累积
 db.exec("BEGIN");
 try {
-  db.exec("DELETE FROM publish_events");
+  // 保留跨平台回写的行（id 以 ev- 开头，2026-12-11 抖音/小红书发布结果），只重建日志派生的行
+    db.exec("DELETE FROM publish_events WHERE id NOT LIKE 'ev-%'");
   for (const r of kept) {
     ins.run(r.id, r.platform, r.day, r.started_at, r.finished_at, r.title, r.status, r.error, r.url, r.attempt, r.source_file ?? null);
   }
