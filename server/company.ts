@@ -58,7 +58,15 @@ export function listCompany(day?: string) {
       : db.prepare("SELECT * FROM company_videos ORDER BY day DESC, created_at DESC LIMIT 300").all()) as CompanyRow[];
     const days = db.prepare("SELECT day, COUNT(*) AS n, SUM(views) AS views, SUM(likes) AS likes, SUM(shares) AS shares FROM company_videos GROUP BY day ORDER BY day DESC LIMIT 60").all() as any[];
     const totals = db.prepare("SELECT COUNT(*) AS n, SUM(views) AS views, SUM(likes) AS likes, SUM(shares) AS shares FROM company_videos").get() as any;
-    return { days, items: rows, totals };
+    // 2026-12-13：platforms 存的是 JSON 字符串，API 层统一解析成数组，消费方不用再自己 parse
+    const items = rows.map((r: any) => {
+      let plats: any = r.platforms;
+      if (typeof plats === "string") {
+        try { plats = JSON.parse(plats); } catch { plats = []; }
+      }
+      return { ...r, platforms: Array.isArray(plats) ? plats : [] };
+    });
+    return { days, items, totals };
   });
 }
 

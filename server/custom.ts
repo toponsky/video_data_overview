@@ -144,6 +144,26 @@ export function registerCustom(app: any) {
                platform_fans: pf };
     })));
 
+  // 记分卡（2026-12-13 鸣总点名）：POST 覆盖同日，GET 最近 N 天
+  app.post("/api/scoreboard", async (c: any) => {
+    const b = await c.req.json();
+    if (!b || !b.label) return c.json({ error: "label required" }, 400);
+    q((db: any) => {
+      db.exec(`CREATE TABLE IF NOT EXISTS scoreboard (label TEXT PRIMARY KEY, generated_at TEXT, payload TEXT)`);
+      db.prepare("INSERT OR REPLACE INTO scoreboard (label, generated_at, payload) VALUES (?,?,?)")
+        .run(String(b.label), String(b.generated_at || new Date().toISOString()), JSON.stringify(b));
+    });
+    return c.json({ ok: true, label: b.label });
+  });
+  app.get("/api/scoreboard", (c: any) => {
+    const limit = Math.min(Number(c.req.query("limit") || 30), 120);
+    const items = q((db: any) => {
+      db.exec(`CREATE TABLE IF NOT EXISTS scoreboard (label TEXT PRIMARY KEY, generated_at TEXT, payload TEXT)`);
+      return db.prepare("SELECT payload FROM scoreboard ORDER BY label DESC LIMIT ?").all(limit) as any[];
+    }).map((r: any) => { try { return JSON.parse(r.payload); } catch { return null; } }).filter(Boolean);
+    return c.json({ items });
+  });
+
   app.get("/api/health-custom", (c: any) => c.json({ ok: true, custom: true }));
 
   // ---- 资产审查（按故事线）----

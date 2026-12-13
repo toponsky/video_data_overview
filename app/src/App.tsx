@@ -6,6 +6,7 @@ import VideoPage from "./pages/Video";
 import PublishPage from "./pages/Publish";
 import PulsePage from "./pages/Pulse";
 import { ReportsList, ReportDetail } from "./pages/Reports";
+import Scoreboard from "./pages/Scoreboard";
 import CompanyPage from "./pages/Company";
 import AssetsPage from "./pages/Assets";
 import { useApi, type Overview as OverviewData } from "./lib/api";
@@ -49,6 +50,7 @@ function Sidebar() {
     { to: "/publish", label: "发布记录" },
     { to: "/pulse", label: "热榜" },
     { to: "/reports", label: "日报" },
+    { to: "/scoreboard", label: "记分卡" },
     { to: "/assets", label: "资产审查" },
   ];
   return (
@@ -244,6 +246,7 @@ export default function App() {
             <Route path="/pulse" element={<PulsePage />} />
             <Route path="/assets" element={<AssetsPage />} />
             <Route path="/reports" element={<ReportsList />} />
+            <Route path="/scoreboard" element={<Scoreboard />} />
             <Route path="/reports/:slug" element={<ReportDetail />} />
           </Routes>
           </ErrorBoundary>
