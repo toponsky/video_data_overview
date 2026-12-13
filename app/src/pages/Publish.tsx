@@ -57,6 +57,7 @@ interface VideoRow {
 export default function Publish() {
   const [sp, setSp] = useSearchParams();
   const { data, error, loading } = useApi<PubData>("/api/publish?days=180");
+  const { data: fans } = useApi<any>("/api/fans");
 
   const days = useMemo(
     () => [...(data?.days ?? [])].sort((a, b) => b.day.localeCompare(a.day)),
@@ -273,6 +274,12 @@ export default function Publish() {
         <div className={`mt-2 text-[11px] ${(data.keepalive?.spaces ?? 0) > 0 ? "text-rose-300" : "text-dim-2"}`}>
           残留 ego space：{data.keepalive?.spaces ?? "—"} 个
           {(data.keepalive?.spaces ?? 0) > 0 ? "（有泄漏，跑 scripts/ego_spaces.py --close 清理）" : ""}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-4 text-[11.5px] text-dim">
+          <span>粉丝：视频号 <b className="text-ink">{fans?.latest?.followers ?? "—"}</b></span>
+          <span>小红书 <b className="text-ink">{fans?.xiaohongshu_followers ?? "—"}</b></span>
+          <span>抖音 <b className="text-ink">{fans?.douyin_followers ?? "—"}</b></span>
+          <span className="text-dim-2">（每日 05:20 采集）</span>
         </div>
         <div className="mt-2 text-[10.5px] text-dim-2">来源：Mac 上 <code className="font-mono">scripts/platform_keepalive.py</code> 每轮 POST 到 <code className="font-mono">/api/keepalive</code>；失效会各自发邮件。</div>
       </Card>
