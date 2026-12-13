@@ -105,6 +105,19 @@ export function registerCustom(app: any) {
     }
   });
 
+  // 三平台粉丝快照（2026-12-13：小红书/抖音从创作者后台读，Mac 上每天 05:20 推上来）
+  app.get("/api/platform-fans", (c: any) => {
+    try {
+      const raw = getMeta("platform_fans");
+      return c.json({ ok: true, ...(raw ? JSON.parse(raw) : {}) });
+    } catch { return c.json({ ok: false }); }
+  });
+  app.post("/api/platform-fans", async (c: any) => {
+    const body = await c.req.json();
+    setMeta("platform_fans", JSON.stringify(body));
+    return c.json({ ok: true });
+  });
+
   // 粉丝：最新 + 历史 + 来源
   app.get("/api/fans", (c: any) =>
     c.json(q((db: any) => {
@@ -120,7 +133,15 @@ export function registerCustom(app: any) {
           "SELECT source, total FROM fan_sources WHERE day = (SELECT MAX(day) FROM fan_sources) ORDER BY total DESC"
         ).all();
       } catch {}
-      return { latest: latest || null, history: history.reverse(), sources };
+      let pf: any = {};
+      try {
+        const raw = getMeta("platform_fans");
+        if (raw) pf = JSON.parse(raw);
+      } catch {}
+      const pick = (k: string) => (pf?.[k]?.followers ?? null);
+      return { latest: latest || null, history: history.reverse(), sources,
+               xiaohongshu_followers: pick("xiaohongshu"), douyin_followers: pick("douyin"),
+               platform_fans: pf };
     })));
 
   app.get("/api/health-custom", (c: any) => c.json({ ok: true, custom: true }));
