@@ -58,6 +58,7 @@ export default function Publish() {
   const [sp, setSp] = useSearchParams();
   const { data, error, loading } = useApi<PubData>("/api/publish?days=180");
   const { data: fans } = useApi<any>("/api/fans");
+  const { data: pulse } = useApi<any>("/api/pulse");
 
   const days = useMemo(
     () => [...(data?.days ?? [])].sort((a, b) => b.day.localeCompare(a.day)),
@@ -274,6 +275,11 @@ export default function Publish() {
         <div className={`mt-2 text-[11px] ${(data.keepalive?.spaces ?? 0) > 0 ? "text-rose-300" : "text-dim-2"}`}>
           残留 ego space：{data.keepalive?.spaces ?? "—"} 个
           {(data.keepalive?.spaces ?? 0) > 0 ? "（有泄漏，跑 scripts/ego_spaces.py --close 清理）" : ""}
+        </div>
+        <div className={`mt-2 flex flex-wrap gap-4 text-[11.5px] ${pulse?.freshness?.stale ? "text-rose-300" : "text-dim"}`}>
+          <span>热榜快照 <b>{pulse?.freshness?.scanned_at ? new Date(pulse.freshness.scanned_at).toLocaleString("zh-CN", { timeZone: "Europe/Dublin" }) : "—"}</b></span>
+          <span>{pulse?.freshness?.hours_old != null ? `${pulse.freshness.hours_old} 小时前` : ""}</span>
+          {pulse?.freshness?.stale ? <span>⚠ 已超 48 小时，证据过期</span> : null}
         </div>
         <div className="mt-2 flex flex-wrap gap-4 text-[11.5px] text-dim">
           <span>粉丝：视频号 <b className="text-ink">{fans?.latest?.followers ?? "—"}</b></span>

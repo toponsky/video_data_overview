@@ -764,7 +764,9 @@ app.get("/api/pulse", (c) => {
   kwPlat.sort((a, b) => b.avg - a.avg);
   const label = (pid: string) => (PULSE_PLATFORMS.find((p) => p.id === pid) || { label: pid }).label;
   const missingFans = rows.filter((r) => !r.fans).length;
-  const scanned = rows[0]?.scanned_at || "";
+  // 2026-12-14：快照时间取当天所有行里最新的，而不是第一行（周更格久未刷时首行会是 7 天前的）
+  const scanned = allRows.reduce((mx: string, r: any) => (String(r.scanned_at || "") > mx ? String(r.scanned_at) : mx), "");
+  const dayAgeHours = scanned ? (Date.now() - Date.parse(scanned)) / 3600000 : null;
 
   const summary = {
     scanned_at: scanned,
@@ -837,6 +839,8 @@ app.get("/api/pulse", (c) => {
   } catch { /* 忽略 */ }
 
   return c.json({ date: day, dates, keywords: payload, summary, analysis, brief, health,
+                  freshness: { scanned_at: scanned, hours_old: dayAgeHours == null ? null : Math.round(dayAgeHours * 10) / 10,
+                               stale: dayAgeHours != null && dayAgeHours > 48 },
                   filter: { hours, kept: rows.length, total: topRows.length }, platforms: PULSE_PLATFORMS });
 });
 
